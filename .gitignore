@@ -1,55 +1,62 @@
-# ============================================================
-# .gitignore — SocialSync AI
-# Prevents sensitive files and generated artifacts from
-# being committed to the repository.
-# ============================================================
+# Shared rules apply to every folder in this repository.
 
-# ── Dependencies — never commit these ──
+# Dependencies and package manager caches
 node_modules/
-**/node_modules/
+.npm/
+.pnpm-store/
 
-# ── Environment variables — contains secrets ──
-.env
-.env.local
-.env.development
-.env.production
-.env.test
-**/.env
-**/.env.*
-!**/.env.example
-
-# ── Build outputs ──
+# Build output and tool caches
 dist/
+dist-ssr/
 build/
-**/dist/
-**/build/
+.vite/
+.cache/
+*.tsbuildinfo
+.eslintcache
 
-# ── Logs ──
+# Test reports
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Local environment settings (keep reusable templates)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Runtime logs
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+*.pid
+*.pid.lock
 
-# ── OS files ──
+# Local editor and operating system files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.suo
+*.swp
+*.swo
+*~
 .DS_Store
 Thumbs.db
-._*
+Desktop.ini
 
-# ── Editor files ──
-.idea/
-*.suo
+# Microsoft Office temporary lock files
+~$*
+
+# Additional platform and deployment artifacts
+._*
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# ── Testing coverage ──
-coverage/
-.nyc_output/
-
-# ── Misc ──
 *.pem
-.vercel
-.render
+.vercel/
+.render/
