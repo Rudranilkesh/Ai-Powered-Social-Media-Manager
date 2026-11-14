@@ -50,3 +50,13 @@ Desktop.ini
 
 # Microsoft Office temporary lock files
 ~$*
+
+# Additional platform and deployment artifacts
+._*
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.pem
+.vercel/
+.render/

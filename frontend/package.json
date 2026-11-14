@@ -16,7 +16,10 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.15.1",
-    "tailwindcss": "^4.3.0"
+    "tailwindcss": "^4.3.0",
+    "axios": "^1.7.7",
+    "react-big-calendar": "^1.13.5",
+    "recharts": "^2.13.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
