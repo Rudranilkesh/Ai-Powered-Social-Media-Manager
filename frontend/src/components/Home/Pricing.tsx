@@ -72,9 +72,15 @@ export default function Pricing() {
                                 ))}
                             </ul>
 
-                            <Link to="/#" className={`mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full ${plan.highlight ? "bg-white text-red-500 hover:bg-red-50" : "bg-red-500 text-white hover:bg-red-600"}`}>
-                                {plan.cta}
-                            </Link>
+                            {plan.cta === "Contact Sales" ? (
+                                <button type="button" disabled className="mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full bg-slate-100 text-slate-500 disabled:cursor-not-allowed">
+                                    {plan.cta} (coming soon)
+                                </button>
+                            ) : (
+                                <Link to="/login" className={`mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full ${plan.highlight ? "bg-white text-red-500 hover:bg-red-50" : "bg-red-500 text-white hover:bg-red-600"}`}>
+                                    {plan.cta}
+                                </Link>
+                            )}
                         </div>
                     ))}
                 </div>
