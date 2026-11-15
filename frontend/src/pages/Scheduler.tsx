@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { ArrowRightIcon, LoaderCircleIcon, XIcon } from "lucide-react";
-import { dummyPostsData, PLATFORMS } from "../assets/assets";
+import { PLATFORMS } from "../assets/assets";
 import PostQueuePanel from "../components/PostQueuePanel";
-import type { SchedulerPost } from "../components/PostQueuePanel";
+import type { SchedulerContext, SchedulerPost } from "../components/PostQueuePanel";
 
 
 const Scheduler = () => {
-  // Demo posts stay in local state until the backend is connected.
-  const [posts, setPosts] = useState<SchedulerPost[]>(() => [...dummyPostsData]);
+  const { posts, addScheduledPost } = useOutletContext<SchedulerContext>();
   const [content, setContent] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
@@ -54,7 +54,7 @@ const Scheduler = () => {
     };
     setLoading(true);
     scheduleTimer.current = window.setTimeout(() => {
-      setPosts((current) => [...current, post]);
+      addScheduledPost(post);
       setLoading(false);
       scheduleTimer.current = null;
     }, 1000);
