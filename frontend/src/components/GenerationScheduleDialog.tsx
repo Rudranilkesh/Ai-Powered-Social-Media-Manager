@@ -37,6 +37,10 @@ export default function GenerationScheduleDialog({ generation, onClose, onSchedu
       setError("This generation has no content to schedule.");
       return;
     }
+    if (selectedPlatforms.includes("twitter") && generation.content.length > 280) {
+      setError("Twitter / X posts must be 280 characters or fewer.");
+      return;
+    }
 
     const now = new Date().toISOString();
     onScheduled({

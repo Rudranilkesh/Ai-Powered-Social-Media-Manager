@@ -15,7 +15,7 @@ const AiComposer = () => {
   const [generateimage, setGenerateImage] = useState(true);
   const [loading, setLoading] = useState(false);
   const generationTimer = useRef<number | null>(null);
-  const [generations] = useState<Generation[]>(() => [...dummyGenerationData]);
+  const [generations, setGenerations] = useState<Generation[]>(() => [...dummyGenerationData]);
 
   //Scheduling state
   const [activeScheduler, setActiveScheduler] = useState<Generation | null>(null);
@@ -29,10 +29,20 @@ const AiComposer = () => {
   }, []);
 
   const handleGenerate = () => {
-    if (loading || generationTimer.current !== null) return;
+    if (loading || generationTimer.current !== null || !prompt.trim()) return;
+    const idea = prompt.trim();
     setLoading(true);
-    // Demo delay; replace this timer with the AI generation request.
+    // Demo result and sample image until the generation API is connected.
     generationTimer.current = window.setTimeout(() => {
+      const result: Generation = {
+        _id: crypto.randomUUID(),
+        prompt: idea,
+        content: `Demo ${tone.toLowerCase()} post: ${idea}`,
+        tone,
+        createdAt: new Date().toISOString(),
+        ...(generateimage ? { mediaUrl: dummyGenerationData[0]?.mediaUrl } : {}),
+      };
+      setGenerations((current) => [result, ...current]);
       setLoading(false);
       generationTimer.current = null;
     }, 2000);
@@ -88,7 +98,7 @@ const AiComposer = () => {
               <button
                 type="button"
                 onClick={handleGenerate}
-                disabled={loading}
+                disabled={loading || !prompt.trim()}
                 aria-busy={loading}
                 className="inline-flex min-h-11 min-w-36 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-on-brand shadow-sm transition-colors enabled:hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
               >
