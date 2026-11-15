@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth, useUser } from '@clerk/react';
 import { CalendarIcon, LayoutDashboardIcon, LogOutIcon, SparklesIcon, UserIcon, XIcon } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 
 const navigation = [
     { label: 'Workspace', items: [
@@ -12,12 +13,28 @@ const navigation = [
         { name: 'Accounts', icon: UserIcon, path: '/accounts' },
     ] },
 ];
-const demoUser = { name: 'Rudranil Kesh', email: 'rudranil.kesh@example.com' };
 
 const Sidebar = ({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (value: boolean) => void }) => {
-    const navigate = useNavigate();
+    const { user } = useUser();
+    const { signOut } = useAuth();
+    const [isSigningOut, setIsSigningOut] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
+    const name = user?.fullName || user?.username || 'Your account';
+    const email = user?.primaryEmailAddress?.emailAddress;
     const dialogRef = useRef<HTMLDialogElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
+
+    const handleSignOut = async () => {
+        if (isSigningOut) return;
+        setIsSigningOut(true);
+        setSignOutError('');
+        try {
+            await signOut({ redirectUrl: '/' });
+        } catch {
+            setSignOutError('Unable to sign out. Please try again.');
+            setIsSigningOut(false);
+        }
+    };
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -72,16 +89,17 @@ const Sidebar = ({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (value: bo
             </nav>
 
             <footer className="shrink-0 border-t border-line bg-canvas/50 p-4">
-                <p className="mb-3 text-xs font-medium text-ink-muted">Demo profile</p>
+                <p className="mb-3 text-xs font-medium text-ink-muted">Signed in</p>
                 <div className="flex items-start gap-3">
-                    <div aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-soft text-base font-semibold text-brand">{demoUser.name.trim().charAt(0).toUpperCase() || 'U'}</div>
+                    <div aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-soft text-base font-semibold text-brand">{name.trim().charAt(0).toUpperCase() || 'U'}</div>
                     <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold wrap-anywhere">{demoUser.name}</p>
-                        <p className="mt-1 text-xs text-ink-muted wrap-anywhere">{demoUser.email}</p>
+                        <p className="text-sm font-semibold wrap-anywhere">{name}</p>
+                        {email && <p className="mt-1 text-xs text-ink-muted wrap-anywhere">{email}</p>}
                     </div>
                 </div>
-                <button type="button" onClick={() => { setIsOpen(false); navigate('/'); }} className="sidebar-focus mt-4 flex min-h-11 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-soft hover:text-brand motion-reduce:transition-none">
-                    <LogOutIcon className="size-4" aria-hidden="true" /> Sign out
+                {signOutError && <p role="alert" className="mt-3 text-sm text-negative">{signOutError}</p>}
+                <button type="button" onClick={handleSignOut} disabled={isSigningOut} className="sidebar-focus mt-4 flex min-h-11 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-soft hover:text-brand disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none">
+                    <LogOutIcon className="size-4" aria-hidden="true" /> {isSigningOut ? 'Signing out...' : 'Sign out'}
                 </button>
             </footer>
         </>
