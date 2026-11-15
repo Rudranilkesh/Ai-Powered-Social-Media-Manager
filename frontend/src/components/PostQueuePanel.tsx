@@ -11,6 +11,12 @@ export interface SchedulerPost {
   createdAt?: string;
   updatedAt?: string;
   mediaType?: string;
+  mediaUrl?: string;
+}
+
+export interface SchedulerContext {
+  posts: SchedulerPost[];
+  addScheduledPost: (post: SchedulerPost) => void;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
