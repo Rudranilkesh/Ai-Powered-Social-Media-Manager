@@ -2,6 +2,8 @@ import { useState } from 'react'
 import Sidebar from './Sidebar';
 import { Outlet, useLocation } from 'react-router-dom';
 import { MenuIcon } from 'lucide-react';
+import { dummyPostsData } from '../assets/assets';
+import type { SchedulerContext, SchedulerPost } from './PostQueuePanel';
 
 const pageTitles: Record<string,string> = {
     "/dashboard":"Dashboard",
@@ -15,6 +17,11 @@ const Layout = () => {
     const title = pageTitles[location.pathname] || "SocialSync AI";
 
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+    // Share the demo queue between AI Studio and Scheduler until the API is connected.
+    const [posts, setPosts] = useState<SchedulerPost[]>(() => [...dummyPostsData]);
+    const addScheduledPost = (post: SchedulerPost) => {
+      setPosts((current) => [...current, post]);
+    };
 
   return (
     <div className="flex h-dvh bg-canvas font-app text-ink">
@@ -44,7 +51,7 @@ const Layout = () => {
         </header>
 
         <main id="main-content" tabIndex={-1} className="sidebar-focus flex-1 overflow-auto p-4 sm:p-6 md:p-8">
-          <Outlet />
+          <Outlet context={{ posts, addScheduledPost } satisfies SchedulerContext} />
         </main>
       </div>
     </div>
