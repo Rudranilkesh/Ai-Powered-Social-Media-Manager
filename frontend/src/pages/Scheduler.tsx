@@ -15,6 +15,7 @@ const Scheduler = () => {
   const [mediaFile,setMediaFile] = useState<File | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState("");
+  const [scheduleError, setScheduleError] = useState("");
   const [loading, setLoading] = useState(false);
   const scheduleTimer = useRef<number | null>(null);
 
@@ -38,9 +39,25 @@ const Scheduler = () => {
 
   const handleSchedule = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (loading || !content.trim() || content.length > 280 || selectedPlatforms.length === 0 || !scheduledDate || !scheduledTime) return;
+    if (loading || scheduleTimer.current !== null) return;
+    if (!content.trim()) {
+      setScheduleError("Write some content before scheduling your post.");
+      return;
+    }
+    if (content.length > 280) {
+      setScheduleError("Keep your post within 280 characters.");
+      return;
+    }
+    if (selectedPlatforms.length === 0) {
+      setScheduleError("Choose at least one platform.");
+      return;
+    }
     const scheduledFor = new Date(`${scheduledDate}T${scheduledTime}`);
-    if (Number.isNaN(scheduledFor.getTime())) return;
+    if (!scheduledDate || !scheduledTime || Number.isNaN(scheduledFor.getTime()) || scheduledFor.getTime() <= Date.now()) {
+      setScheduleError("Choose a date and time in the future.");
+      return;
+    }
+    setScheduleError("");
     const now = new Date().toISOString();
     const post: SchedulerPost = {
       _id: crypto.randomUUID(),
@@ -161,6 +178,7 @@ transition-all duration-150 ${active? "bg-red-50 border-red-300 text-red-500 sca
             </div>
 
             {/*Submit*/}
+            {scheduleError && <p role="alert" className="text-sm font-medium text-red-600">{scheduleError}</p>}
             <button
               type="submit"
               disabled={loading || !content.trim() || content.length > 280 || selectedPlatforms.length === 0}
