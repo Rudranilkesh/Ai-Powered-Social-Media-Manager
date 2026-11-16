@@ -1,0 +1,29 @@
+# Dependencies and caches
+node_modules/
+.npm/
+.cache/
+
+# Compiled output
+dist/
+*.tsbuildinfo
+
+# Local environment settings (keep reusable templates)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Runtime logs and process files
+logs/
+*.log
+*.pid
+*.pid.lock
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# Operating system files
+.DS_Store
+Thumbs.db
