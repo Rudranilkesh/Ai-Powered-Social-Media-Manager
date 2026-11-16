@@ -1,9 +1,20 @@
 import "dotenv/config";
-import express, { NextFunction, Request, Response } from 'express';
+import express, { Request, Response } from 'express';
 import cors from "cors";
 import connectDB from "./config/db.js";
+import authRouter from "./routes/authRoutes.js";
+import socialAuthRouter from "./routes/socialAuth.routes.js";
+import { getRequiredEnv } from "./config/env.js";
+import { errorHandler } from "./middlewares/error.middlewares.js";
 
 const app = express();
+if (Buffer.byteLength(getRequiredEnv("JWT_SECRET"), "utf8") < 32) {
+    throw new Error("JWT_SECRET must be at least 32 bytes");
+}
+const port = Number(process.env.PORT || 5000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be an integer between 1 and 65535");
+}
 // Database connection
 await connectDB();
 
@@ -11,18 +22,15 @@ await connectDB();
 app.use(cors())
 app.use(express.json());
 
-const port = process.env.PORT || 3000;
-
 app.get('/', (_req: Request, res: Response) => {
     res.send('Server is Live!');
 });
 
+app.use("/api/auth", authRouter);
+app.use("/api/oauth", socialAuthRouter);
 
 // global error handler
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(err);
-    res.status(500).send(err?.response?.data?.message || err?.message);
-});
+app.use(errorHandler);
 
 app.listen(port, () => {
     console.log(`Server is running at http://localhost:${port}`);
