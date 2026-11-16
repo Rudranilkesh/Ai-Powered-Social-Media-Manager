@@ -1,13 +1,12 @@
 import { SignIn, SignUp, useAuth } from "@clerk/react";
 import { Link } from "react-router-dom";
 import AuthStatus from "../components/AuthStatus";
+import AuthBoundary from "../components/AuthBoundary";
 
 export default function Login({ mode = "sign-in" }: { mode?: "sign-in" | "sign-up" }) {
     const { isLoaded } = useAuth();
 
-    if (!isLoaded) return <AuthStatus description="Please wait while the secure sign-in service loads." />;
-
-    return (
+    const content = !isLoaded ? <AuthStatus description="Please wait while the secure sign-in service loads." /> : (
         <main className="flex min-h-screen items-center justify-center bg-canvas p-4 text-ink">
             <div className="flex w-full max-w-md flex-col items-center gap-6">
                 <Link to="/" className="inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand" aria-label="SocialSync AI home">
@@ -22,4 +21,5 @@ export default function Login({ mode = "sign-in" }: { mode?: "sign-in" | "sign-u
             </div>
         </main>
     );
+    return <AuthBoundary>{content}</AuthBoundary>;
 }
