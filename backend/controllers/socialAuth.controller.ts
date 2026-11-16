@@ -1,0 +1,109 @@
+import { Response } from "express";
+import { AccountsListResponse, ProfilesListResponse } from "@zernio/node";
+import zernio from "../config/Zernio.js";
+import { User, UserDocument } from "../models/User.js";
+import { Account } from "../models/Accounts.js";
+import { AuthRequest } from "../middlewares/auth.middlewares.js";
+
+const supportedPlatforms = ["twitter", "linkedin", "facebook", "instagram"] as const;
+
+// Reuse only this user's profile. Never adopt another user's first profile.
+const getOrCreateZernioProfile = async (user: UserDocument): Promise<string> => {
+    if (user.zernioProfileId) return user.zernioProfileId;
+    const externalId = user._id.toString();
+    const listed = await zernio.profiles.listProfiles({ query: { externalId }, throwOnError: true });
+    const profiles: ProfilesListResponse | undefined = listed.data;
+    let profile = profiles?.profiles?.find((item) => item.externalId === externalId);
+    if (!profile) {
+        const created = await zernio.profiles.createProfile({
+            body: { name: `${user.name || user.email}'s workspace`, externalId },
+            headers: { "Idempotency-Key": `socialsync-profile-${externalId}` },
+            throwOnError: true,
+        });
+        profile = created.data?.profile;
+    }
+    if (!profile?._id) throw new Error("Zernio returned no profile ID");
+    await User.findByIdAndUpdate(user._id, { zernioProfileId: profile._id });
+    return profile._id;
+};
+
+// GET /api/oauth/:platform/url
+export const generateAuthUrl = async (req: AuthRequest, res: Response): Promise<void> => {
+    if (!req.user) {
+        res.status(401).json({ message: "Not authorized" });
+        return;
+    }
+    const platform = supportedPlatforms.find((item) => item === req.params.platform);
+    if (!platform) {
+        res.status(400).json({ message: "Unsupported platform" });
+        return;
+    }
+    try {
+        const redirectUrl = new URL("/accounts", process.env.FRONTEND_URL || "http://localhost:5173");
+        if (!["http:", "https:"].includes(redirectUrl.protocol)) throw new Error("Invalid FRONTEND_URL");
+        const profileId = await getOrCreateZernioProfile(req.user);
+        const result = await zernio.connect.getConnectUrl({
+            path: { platform },
+            query: { profileId, redirect_url: redirectUrl.toString() },
+            throwOnError: true,
+        });
+        if (!result.data?.authUrl) throw new Error("Zernio returned no authorization URL");
+        if (new URL(result.data.authUrl).protocol !== "https:") throw new Error("Invalid authorization URL");
+        res.json({ url: result.data.authUrl });
+    } catch {
+        res.status(502).json({ message: "Unable to connect the social account. Please try again." });
+    }
+};
+
+// GET /api/oauth/sync
+export const syncAccounts = async (req: AuthRequest, res: Response): Promise<void> => {
+    if (!req.user) {
+        res.status(401).json({ message: "Not authorized" });
+        return;
+    }
+    try {
+        const profileId = await getOrCreateZernioProfile(req.user);
+        const syncedAccounts = [];
+        const seenCursors = new Set<string>();
+        let cursor: string | undefined;
+        do {
+            const result = await zernio.accounts.listAccounts({
+                query: { profileId, limit: 100, ...(cursor ? { cursor } : {}) },
+                throwOnError: true,
+            });
+            const data: AccountsListResponse | undefined = result.data;
+            if (!Array.isArray(data?.accounts)) throw new Error("Zernio returned invalid accounts");
+            for (const remote of data.accounts) {
+                const remoteProfileId = typeof remote.profileId === "string" ? remote.profileId : remote.profileId?._id;
+                const platform = supportedPlatforms.find((item) => item === remote.platform);
+                if (typeof remote._id !== "string" || !remote._id.trim() || !platform || remoteProfileId !== profileId) continue;
+                const account = await Account.findOneAndUpdate(
+                    { user: req.user._id, zernioAccountId: remote._id },
+                    {
+                        user: req.user._id,
+                        platform,
+                        handle: remote.username || remote.displayName || "Unknown",
+                        zernioAccountId: remote._id,
+                        status: remote.isActive === false || remote.needsReconnection ? "disconnected" : "connected",
+                        avatarUrl: remote.profilePicture,
+                    },
+                    { upsert: true, returnDocument: "after", runValidators: true },
+                );
+                if (account) {
+                    syncedAccounts.push({
+                        _id: account._id, user: account.user, platform: account.platform,
+                        handle: account.handle, zernioAccountId: account.zernioAccountId,
+                        status: account.status, avatarUrl: account.avatarUrl,
+                    });
+                }
+            }
+            const nextCursor = data.pagination && "nextCursor" in data.pagination ? data.pagination.nextCursor : undefined;
+            if (nextCursor && seenCursors.has(nextCursor)) throw new Error("Zernio repeated a pagination cursor");
+            cursor = nextCursor || undefined;
+            if (cursor) seenCursors.add(cursor);
+        } while (cursor);
+        res.json(syncedAccounts);
+    } catch {
+        res.status(502).json({ message: "Unable to sync social accounts. Please try again." });
+    }
+};

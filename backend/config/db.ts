@@ -1,15 +1,14 @@
 import mongoose from "mongoose";
+import { getRequiredEnv } from "./env.js";
 
 const connectDB = async () => {
 
+    const uri = getRequiredEnv("MONGODB_URI");
     try {
-        mongoose.connection.on("connected", async ()=>{
-            console.log('MongoDB connected successfully')
-        });
-        await mongoose.connect(process.env.MONGODB_URI!)
-    } catch (error: any) {
-        console.error(error);
-        process.exit(1)
+        await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+        console.log('MongoDB connected successfully');
+    } catch {
+        throw new Error("MongoDB connection failed. Check MONGODB_URI and database access.");
     }
 }
 
