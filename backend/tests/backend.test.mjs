@@ -31,6 +31,86 @@ function response() {
     };
 }
 
+test("GET /api/activity is protected and returns the user's activity", async (t) => {
+    const { default: activityRouter } = await import("../routes/activityroutes.ts");
+    const { ActivityLog } = await import("../models/Activitylog.ts");
+    const activity = [{ _id: "activity-test", actionType: "POST_PUBLISHED", description: "Post published", relatedPost: { content: "Coffee launch" } }];
+    const find = t.mock.method(ActivityLog, "find", (filter) => {
+        assert.deepEqual(filter, { user: id });
+        return {
+            sort() { return this; },
+            limit() { return this; },
+            async populate() { return activity; },
+        };
+    });
+    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    const app = express();
+    app.use("/api/activity", activityRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const url = "http://127.0.0.1:" + server.address().port + "/api/activity?user=foreign-user";
+    try {
+        for (const headers of [{}, { Authorization: "Bearer invalid" }]) {
+            const denied = await fetch(url, { headers });
+            assert.equal(denied.status, 401);
+            await denied.arrayBuffer();
+        }
+        assert.equal(find.mock.callCount(), 0);
+        const result = await fetch(url, { headers: { Authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } });
+        assert.equal(result.status, 200);
+        assert.deepEqual(await result.json(), activity);
+        assert.equal(find.mock.callCount(), 1);
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
+
+test("activity controller rejects missing authentication before querying", async (t) => {
+    const { getActivity } = await import("../controllers/activityController.ts");
+    const { ActivityLog } = await import("../models/Activitylog.ts");
+    const find = t.mock.method(ActivityLog, "find", () => { assert.fail("must not query without authentication"); });
+    const res = response();
+    await getActivity({ query: { user: id.toString() } }, res);
+    assert.equal(res.statusCode, 401);
+    assert.equal(find.mock.callCount(), 0);
+});
+
+test("activity controller returns the current user's newest ten logs with post content", async (t) => {
+    const { getActivity } = await import("../controllers/activityController.ts");
+    const { ActivityLog } = await import("../models/Activitylog.ts");
+    const activity = [{ description: "Post published", relatedPost: { content: "Coffee launch" } }, { description: "Older post removed", relatedPost: null }];
+    const steps = [];
+    const query = {
+        sort(value) { steps.push(["sort", value]); return this; },
+        limit(value) { steps.push(["limit", value]); return this; },
+        async populate(path, select) { steps.push(["populate", path, select]); return activity; },
+    };
+    const find = t.mock.method(ActivityLog, "find", (filter) => { assert.deepEqual(filter, { user: id }); return query; });
+    const res = response();
+    await getActivity({ user, query: { user: "foreign-user", limit: "1000" } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, activity);
+    assert.equal(find.mock.callCount(), 1);
+    assert.deepEqual(steps, [["sort", { createdAt: -1 }], ["limit", 10], ["populate", "relatedPost", "content"]]);
+});
+
+test("activity controller handles database rejection without leaking details", async (t) => {
+    const { getActivity } = await import("../controllers/activityController.ts");
+    const { ActivityLog } = await import("../models/Activitylog.ts");
+    t.mock.method(ActivityLog, "find", () => ({
+        sort() { return this; },
+        limit() { return this; },
+        async populate() { throw new Error("private MongoDB connection details"); },
+    }));
+    t.mock.method(console, "error", () => {});
+    const res = response();
+    await getActivity({ user }, res);
+    assert.equal(res.statusCode, 500);
+    assert.equal(typeof res.body.message, "string");
+    assert.ok(!JSON.stringify(res.body).includes("private"));
+});
+
 for (const body of [undefined, {}, { name: " ", email: "bad", password }, { name: "Test", email: { $ne: null }, password }, { name: "Test", email: "test@example.com", password: "short" }, { name: "Test", email: "test@example.com", password: "a".repeat(73) }]) {
     test("registration rejects invalid input before a database query: " + JSON.stringify(body), async (t) => {
         const query = t.mock.method(User, "findOne", async () => null);
