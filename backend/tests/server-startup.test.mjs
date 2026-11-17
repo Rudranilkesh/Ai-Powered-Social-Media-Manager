@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import express from "express";
+import mongoose from "mongoose";
+import cron from "node-cron";
+
+test("server imports resolve and all API routers are mounted", async (t) => {
+    const overrides = {
+        JWT_SECRET: "server-wiring-test-secret-that-is-at-least-32-bytes",
+        ZERNIO_API_KEY: "server-wiring-fake-provider-key",
+        MONGODB_URI: "mongodb://127.0.0.1:1/server-wiring-test",
+        PORT: "5000",
+    };
+    for (const [name, value] of Object.entries(overrides)) {
+        const previous = process.env[name];
+        process.env[name] = value;
+        t.after(() => { if (previous === undefined) delete process.env[name]; else process.env[name] = previous; });
+    }
+    let connected = false;
+    const connect = t.mock.method(mongoose, "connect", async () => { connected = true; return mongoose; });
+    const schedule = t.mock.method(cron, "schedule", () => {
+        assert.equal(connected, true);
+        return { stop() {}, destroy() {} };
+    });
+    t.mock.method(console, "log", () => {});
+    t.mock.method(console, "error", () => {});
+    const listen = express.application.listen;
+    let server;
+    t.mock.method(express.application, "listen", function (_port, callback) {
+        server = listen.call(this, 0, "127.0.0.1", callback);
+        return server;
+    });
+    await import("../server.ts");
+    assert.ok(server);
+    try {
+        if (!server.listening) await once(server, "listening");
+        const base = "http://127.0.0.1:" + server.address().port;
+        const health = await fetch(base + "/");
+        assert.equal(health.status, 200);
+        assert.equal(await health.text(), "Server is Live!");
+        for (const path of ["/api/auth/register", "/api/auth/login"]) {
+            const result = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+            assert.equal(result.status, 400, path);
+            await result.arrayBuffer();
+        }
+        const protectedRoutes = [
+            ["GET", "/api/oauth/twitter/url"], ["GET", "/api/oauth/sync"],
+            ["GET", "/api/accounts"], ["POST", "/api/accounts"], ["DELETE", "/api/accounts/000000000000000000000001"],
+            ["GET", "/api/posts"], ["GET", "/api/posts/generations"], ["POST", "/api/posts"], ["POST", "/api/posts/generate"],
+            ["GET", "/api/activity"],
+        ];
+        for (const [method, path] of protectedRoutes) {
+            const result = await fetch(base + path, { method });
+            assert.equal(result.status, 401, method + " " + path);
+            await result.arrayBuffer();
+        }
+        const malformed = await fetch(base + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
+        assert.equal(malformed.status, 400);
+        await malformed.arrayBuffer();
+        assert.equal(connect.mock.callCount(), 1);
+        assert.equal(schedule.mock.callCount(), 1);
+        assert.equal(mongoose.connection.readyState, 0);
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
