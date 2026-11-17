@@ -22,10 +22,30 @@ The development command uses `tsx watch` to restart on source changes. Nodemon w
 | POST | `/api/auth/login` | Return a signed JWT for valid credentials |
 | GET | `/api/oauth/:platform/url` | Generate an OAuth URL; requires a bearer JWT |
 | GET | `/api/oauth/sync` | Sync the current user's accounts; requires a bearer JWT |
+| GET | `/api/accounts` | List the current user's accounts without stored access/refresh tokens; requires a bearer JWT |
+| POST | `/api/accounts` | Add a local account using platform, handle, and optional avatarUrl; requires a bearer JWT |
+| POST | `/api/posts/generate` | Save and return Gemini text with an optional Pollinations image; requires a bearer JWT |
+| DELETE | `/api/accounts/:id` | Disconnect an owned account; requires a bearer JWT and the local MongoDB account ID |
 
 Supported OAuth platforms are `twitter`, `linkedin`, `facebook`, and `instagram`. Registration requires a nonblank name, a valid email, and a password of at least eight characters and no more than 72 UTF-8 bytes. Email addresses are trimmed and normalized to lowercase.
 
 JWTs expire after 30 days. Rotating `JWT_SECRET` invalidates existing backend tokens. The middleware rejects expired, malformed, incorrectly signed tokens and tokens whose user no longer exists.
+
+Disconnecting a Zernio-linked account disconnects it at the provider before deleting the owned MongoDB record. A provider 404 means it is already disconnected, so local cleanup can continue; other provider failures return 502 and keep the local record for retry. Local-only accounts created by `addAccount` can be removed without a Zernio call. Invalid account IDs return 400; missing or foreign accounts return 404.
+
+## AI generation
+
+Send `{ "prompt": "Launch our new coffee", "tone": "Professional", "generateImage": true }` to `/api/posts/generate` with a backend bearer JWT. Prompts must contain 1–2000 characters; tone is optional and defaults to Professional. Set `generateImage` to false or omit it for text-only generation.
+
+Text uses your existing Gemini model through the [Interactions API](https://ai.google.dev/gemini-api/docs/text-generation), with `input` and `output_text`. Images use only Pollinations' documented `GET /image/{prompt}` endpoint and the `tongyi-mai/z-image-turbo` model. Configure `GEMINI_API_KEY` and the existing case-sensitive `Polination_API_KEY` in the ignored backend `.env`; Pollinations requires an `sk_` secret key.
+
+The image helper authenticates with a backend Authorization header and returns the provider's public `Link: ...; rel="enclosure"` media URL. It does not put the key in a returned URL. Pollinations owns the stored image's lifetime; expired media URLs can return 404. The model is not paid-only, but account Pollen balance, key permissions, and quota still apply. Image failures, including quota errors, preserve the text generation and add `imageWarning` to the 201 response. Successful generations are stored in the Generation collection.
+
+### Image credit settings
+
+The image helper requests one 1024×1024 image using Z-Image Turbo and a fixed seed of 0. Identical requests can reuse the provider cache when available. Each call sends one generation request with a 100-second timeout; it does not retry failed generation calls or poll the image-generation endpoint. Text-only requests do not call Pollinations.
+
+Leonardo's settings are a reference, not Pollinations parameters. The supplied Pollinations API documents `quality` for GPT Image and specific Grok models, not Z-Image Turbo; sending `quality: LOW` would not configure this model. It also does not document `quantity`, `prompt_enhance`, or `public` for this endpoint. The returned stored media URL is public, so this implementation does not provide Leonardo's `public: false` behavior. Cache use and Pollen billing remain controlled by Pollinations; a new prompt can consume credits.
 
 ## Review fixes
 

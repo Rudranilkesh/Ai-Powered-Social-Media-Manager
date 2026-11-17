@@ -4,6 +4,8 @@ import cors from "cors";
 import connectDB from "./config/db.js";
 import authRouter from "./routes/authRoutes.js";
 import socialAuthRouter from "./routes/socialAuth.routes.js";
+import accountRouter from "./routes/account.routes.js";
+import postRouter from "./routes/postRoutes.js";
 import { getRequiredEnv } from "./config/env.js";
 import { errorHandler } from "./middlewares/error.middlewares.js";
 
@@ -28,6 +30,8 @@ app.get('/', (_req: Request, res: Response) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/oauth", socialAuthRouter);
+app.use("/api/accounts", accountRouter);
+app.use("/api/posts", postRouter);
 
 // global error handler
 app.use(errorHandler);
