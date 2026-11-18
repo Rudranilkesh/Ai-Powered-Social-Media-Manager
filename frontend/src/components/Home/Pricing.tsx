@@ -1,37 +1,11 @@
 import { CheckIcon, CircleCheckBigIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const pricingPlans = [
-    {
-        name: "Starter",
-        price: "Free",
-        period: "",
-        description: "Perfect for creators just getting started with social media automation.",
-        features: ["2 social accounts", "10 scheduled posts/month", "AI content (5 credits/mo)", "Basic dashboard"],
-        cta: "Get Started Free",
-        highlight: false,
-    },
-    {
-        name: "Pro",
-        price: "$29",
-        period: "/month",
-        description: "Everything you need to grow and automate your social presence.",
-        features: ["Unlimited accounts", "Unlimited scheduling", "AI content (200 credits/mo)", "Priority support"],
-        cta: "Start 14-day Free Trial",
-        highlight: true,
-    },
-    {
-        name: "Agency",
-        price: "$79",
-        period: "/month",
-        description: "For teams and agencies managing multiple brands at scale.",
-        features: ["Everything in Pro", "5 team members", "Unlimited AI credits", "Custom AI personas", "Dedicated support"],
-        cta: "Contact Sales",
-        highlight: false,
-    },
-];
+import { plans as pricingPlans } from "../../config/plans";
+import { useAuthContext } from "../../context/auth-context";
 
 export default function Pricing() {
+    const { user } = useAuthContext();
     return (
         <section id="pricing" className="py-24 bg-surface">
             <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -45,13 +19,13 @@ export default function Pricing() {
                         <br />
                         <span className="text-brand italic">of growth</span>
                     </h2>
-                    <p className="mt-5 text-ink-muted max-w-md mx-auto">Start free, upgrade when you're ready. Cancel anytime — no hidden fees.</p>
+                    <p className="mt-5 text-ink-muted max-w-md mx-auto">Development access is free. Paid plans below are a preview; billing is not enabled.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
                     {pricingPlans.map((plan) => (
                         <div key={plan.name} className={`rounded-2xl border p-7 flex flex-col gap-6 relative ${plan.highlight ? "bg-brand text-on-brand border-brand shadow-2xl shadow-brand/10" : "bg-surface text-ink border-line"}`}>
-                            {plan.highlight && <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-ink text-on-brand text-xs font-bold px-3.5 py-1.5 rounded-full">Most Popular</div>}
+                            {plan.highlight && <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-ink text-on-brand text-xs font-bold px-3.5 py-1.5 rounded-full">Planned</div>}
                             <div>
                                 <div className={`text-sm font-semibold mb-1 ${plan.highlight ? "text-on-brand/90" : "text-brand"}`}>{plan.name}</div>
                                 <div className="flex items-end gap-1">
@@ -72,15 +46,9 @@ export default function Pricing() {
                                 ))}
                             </ul>
 
-                            {plan.cta === "Contact Sales" ? (
-                                <button type="button" disabled className="mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full bg-surface-soft text-ink-muted disabled:cursor-not-allowed">
-                                    {plan.cta} (coming soon)
-                                </button>
-                            ) : (
-                                <Link to="/signup" className={`mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full ${plan.highlight ? "bg-surface text-brand hover:bg-surface-soft" : "bg-brand text-on-brand hover:bg-brand-hover"}`}>
-                                    {plan.cta}
-                                </Link>
-                            )}
+                            <Link to={plan.id === "starter" ? (user ? "/dashboard" : "/signup") : `/billing?plan=${plan.id}`} className={`mt-auto text-center font-semibold text-sm px-6 py-3 rounded-full ${plan.highlight ? "bg-surface text-brand hover:bg-surface-soft" : "bg-brand text-on-brand hover:bg-brand-hover"}`}>
+                                {plan.id === "starter" && !user ? "Get Started Free" : plan.cta}
+                            </Link>
                         </div>
                     ))}
                 </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAuth, useUser } from '@clerk/react';
-import { CalendarIcon, LayoutDashboardIcon, LogOutIcon, SparklesIcon, UserIcon, XIcon } from 'lucide-react';
+import { useUser } from '@clerk/react';
+import { useAuthContext } from '../context/auth-context';
+import { CreditCardIcon, CalendarIcon, LayoutDashboardIcon, LogOutIcon, SparklesIcon, UserIcon, XIcon } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 
 const navigation = [
@@ -11,12 +12,13 @@ const navigation = [
     ] },
     { label: 'Manage', items: [
         { name: 'Accounts', icon: UserIcon, path: '/accounts' },
+        { name: 'Billing preview', icon: CreditCardIcon, path: '/billing' },
     ] },
 ];
 
 const Sidebar = ({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (value: boolean) => void }) => {
     const { user } = useUser();
-    const { signOut } = useAuth();
+    const { logout } = useAuthContext();
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [signOutError, setSignOutError] = useState('');
     const name = user?.fullName || user?.username || 'Your account';
@@ -29,7 +31,7 @@ const Sidebar = ({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (value: bo
         setIsSigningOut(true);
         setSignOutError('');
         try {
-            await signOut({ redirectUrl: '/' });
+            await logout();
         } catch {
             setSignOutError('Unable to sign out. Please try again.');
             setIsSigningOut(false);

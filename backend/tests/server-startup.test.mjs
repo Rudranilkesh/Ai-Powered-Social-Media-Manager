@@ -4,6 +4,8 @@ import { once } from "node:events";
 import express from "express";
 import mongoose from "mongoose";
 import cron from "node-cron";
+import "./helpers/clerk.mjs";
+import { User } from "../models/User.ts";
 
 test("server imports resolve and all API routers are mounted", async (t) => {
     const overrides = {
@@ -19,6 +21,7 @@ test("server imports resolve and all API routers are mounted", async (t) => {
     }
     let connected = false;
     const connect = t.mock.method(mongoose, "connect", async () => { connected = true; return mongoose; });
+    const indexes = t.mock.method(User, "createIndexes", async () => { assert.equal(connected, true); return []; });
     const schedule = t.mock.method(cron, "schedule", () => {
         assert.equal(connected, true);
         return { stop() {}, destroy() {} };
@@ -41,10 +44,12 @@ test("server imports resolve and all API routers are mounted", async (t) => {
         assert.equal(await health.text(), "Server is Live!");
         for (const path of ["/api/auth/register", "/api/auth/login"]) {
             const result = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-            assert.equal(result.status, 400, path);
+            assert.equal(result.status, 410, path);
             await result.arrayBuffer();
         }
         const protectedRoutes = [
+            ["GET", "/api/dashboard"],
+            ["GET", "/api/auth/me"], ["POST", "/api/auth/link"],
             ["GET", "/api/oauth/twitter/url"], ["GET", "/api/oauth/sync"],
             ["GET", "/api/accounts"], ["POST", "/api/accounts"], ["DELETE", "/api/accounts/000000000000000000000001"],
             ["GET", "/api/posts"], ["GET", "/api/posts/generations"], ["POST", "/api/posts"], ["POST", "/api/posts/generate"],
@@ -59,8 +64,17 @@ test("server imports resolve and all API routers are mounted", async (t) => {
         assert.equal(malformed.status, 400);
         await malformed.arrayBuffer();
         assert.equal(connect.mock.callCount(), 1);
+        assert.equal(indexes.mock.callCount(), 1);
         assert.equal(schedule.mock.callCount(), 1);
         assert.equal(mongoose.connection.readyState, 0);
+        const deniedOrigin = await fetch(base + "/api/auth/me", { headers: { Origin: "https://attacker.example" } });
+        assert.equal(deniedOrigin.status, 403);
+        assert.equal(deniedOrigin.headers.get("Access-Control-Allow-Origin"), null);
+        const allowedOrigin = await fetch(base + "/api/auth/me", { headers: { Origin: "http://localhost:5173" } });
+        assert.equal(allowedOrigin.status, 401);
+        assert.equal(allowedOrigin.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173");
+        assert.equal(allowedOrigin.headers.get("Cache-Control"), "no-store");
+        assert.equal(allowedOrigin.headers.get("X-Powered-By"), null);
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }

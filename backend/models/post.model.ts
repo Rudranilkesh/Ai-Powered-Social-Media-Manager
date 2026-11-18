@@ -7,7 +7,10 @@ const postSchema = new mongoose.Schema({
     mediaType: { type: String, enum: ["image","video"]},
     platforms: [{type: String, enum: ["twitter","linkedin","facebook","instagram","facebook_page","linkedin_page","instagram_business"]}],
     scheduledfor: { type: Date, required: true},
-    status: { type: String,enum:["draft","scheduled","published","failed"], default:"scheduled"},
+    status: { type: String,enum:["draft","scheduled","publishing","published","failed"], default:"scheduled"},
+    providerPostId: { type: String },
+    publishedAt: { type: Date },
+    publishError: { type: String },
 },{timestamps: true})
 
 export const post = mongoose.model("Post", postSchema);

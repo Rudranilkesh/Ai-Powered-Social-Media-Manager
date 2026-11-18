@@ -1,13 +1,7 @@
 import { HistoryIcon, WandSparklesIcon } from "lucide-react";
 
-export interface Generation {
-  _id: string;
-  content: string;
-  tone: string;
-  createdAt: string;
-  prompt?: string;
-  mediaUrl?: string;
-}
+import type { Generation } from "../api/types";
+export type { Generation } from "../api/types";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

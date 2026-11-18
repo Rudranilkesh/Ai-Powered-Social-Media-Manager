@@ -1,42 +1,50 @@
-import { User, UserDocument } from "../models/User.js";
-import { NextFunction,Request,Response } from "express";
-import jwt from "jsonwebtoken"
-import mongoose from "mongoose";
-import { getRequiredEnv } from "../config/env.js";
+import type { NextFunction, Request, Response } from "express";
+import type { UserDocument } from "../models/User.js";
+import { clerkService } from "../config/clerk.js";
+import { AuthError, resolveUser } from "../services/authService.js";
 
-
-export interface AuthRequest extends Request{
+export interface AuthRequest extends Request {
     user?: UserDocument;
+    clerkUserId?: string;
 }
 
-export const protect = async (req: AuthRequest, res: Response, next: NextFunction) => {
+async function verifySession(req: AuthRequest, res: Response): Promise<boolean> {
     const match = req.headers.authorization?.match(/^Bearer\s+(\S+)$/i);
-    if (!match) {
-        res.status(401).json({ message: "Not authorized, no token" });
-        return;
-    }
-    let userId: string;
-    try {
-        const decoded = jwt.verify(match[1], getRequiredEnv("JWT_SECRET"), { algorithms: ["HS256"] });
-        if (typeof decoded === "string" || typeof decoded.id !== "string" || !mongoose.isObjectIdOrHexString(decoded.id)) {
-            res.status(401).json({ message: "Not authorized, token failed" });
-            return;
-        }
-        userId = decoded.id;
-    } catch {
-        res.status(401).json({ message: "Not authorized, token failed" });
-        return;
+    if (!match || match[1].length > 8192) {
+        res.status(401).json({ message: "Sign in to continue." });
+        return false;
     }
     try {
-        const user = await User.findById(userId).select("-password");
-        if (!user) {
-            res.status(401).json({ message: "Not authorized, user not found" });
-            return;
+        const state = await clerkService.authenticate(match[1]);
+        const auth = state.toAuth();
+        if (!state.isAuthenticated && ["jwk-remote-failed-to-load", "jwk-remote-invalid", "jwk-failed-to-resolve", "jwk-local-missing", "unexpected-error"].includes(state.reason ?? "")) {
+            res.status(503).json({ message: "Sign-in verification is unavailable. Please try again." });
+            return false;
         }
-        req.user = user;
+        if (!state.isAuthenticated || !auth?.userId || !auth.sessionId || auth.sessionClaims?.sts === "pending") {
+            res.status(401).json({ message: "Your session could not be verified. Please sign in again." });
+            return false;
+        }
+        req.clerkUserId = auth.userId;
+        return true;
     } catch {
-        res.status(500).json({ message: "Server Error" });
+        res.status(503).json({ message: "Sign-in verification is unavailable. Please try again." });
+        return false;
+    }
+}
+
+export const authenticateClerk = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    if (await verifySession(req, res)) next();
+};
+
+export const protect = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    if (!await verifySession(req, res)) return;
+    try {
+        req.user = await resolveUser(req.clerkUserId!);
+    } catch (error) {
+        if (error instanceof AuthError) res.status(error.status).json({ code: error.code, message: error.message });
+        else res.status(500).json({ message: "Unable to load your account. Please try again." });
         return;
     }
     next();
-}
+};

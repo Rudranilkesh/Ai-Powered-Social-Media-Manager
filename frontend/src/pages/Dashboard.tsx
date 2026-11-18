@@ -1,239 +1,57 @@
-import {
-  ActivityIcon,
-  ClockIcon,
-  CheckCircleIcon,
-  Share2Icon,
-} from "lucide-react";
+import { ActivityIcon, ClockIcon, CheckCircleIcon, Share2Icon, SparklesIcon, RefreshCwIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useDashboard } from "../api/queries";
+import { apiErrorMessage } from "../api/errors";
+import { useAuthContext } from "../context/auth-context";
+import DataStatus from "../components/DataStatus";
 
-type Post = {
-  id: string;
-  status: "draft" | "scheduled" | "published" | "failed";
+const labels: Record<string, string> = {
+  POST_PUBLISHED: "Post published", POST_SCHEDULED: "Post scheduled", POST_FAILED: "Publishing failed",
+  POST_GENERATED: "Post generated", ACCOUNT_CONNECTED: "Account connected", ACCOUNT_DISCONNECTED: "Account disconnected", AI_REPLY: "AI reply",
 };
-
-type Account = {
-  id: string;
-  status: "connected" | "disconnected";
+const formatDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
-
-type Activity = {
-  id: string;
-  type: "scheduled" | "published" | "connected";
-  title: string;
-  description: string;
-  createdAt: string;
-};
-
-// Demo fixtures only. Replace with backend responses when available.
-const dummyPostsData: Post[] = [
-  { id: "post-1", status: "scheduled" },
-  { id: "post-2", status: "published" },
-  { id: "post-3", status: "draft" },
-];
-
-const dummyAccountsData: Account[] = [
-  { id: "account-1", status: "connected" },
-];
-
-const dummyActivityData: Activity[] = [
-  {
-    id: "activity-3",
-    type: "scheduled",
-    title: "Post scheduled",
-    description: "Your weekly update was added to the publishing schedule.",
-    createdAt: "2026-11-01T10:30:00+05:30",
-  },
-  {
-    id: "activity-2",
-    type: "published",
-    title: "Post published",
-    description: "Your product introduction was successfully published.",
-    createdAt: "2026-11-01T09:15:00+05:30",
-  },
-  {
-    id: "activity-1",
-    type: "connected",
-    title: "Account connected",
-    description: "A demo social profile was connected to your workspace.",
-    createdAt: "2026-11-01T08:00:00+05:30",
-  },
-];
-
-const activityIcons = {
-  scheduled: ClockIcon,
-  published: CheckCircleIcon,
-  connected: Share2Icon,
-};
-
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 export default function Dashboard() {
-  const stats = {
-    scheduled: dummyPostsData.filter((post) => post.status === "scheduled")
-      .length,
-    published: dummyPostsData.filter((post) => post.status === "published")
-      .length,
-    connectedAccounts: dummyAccountsData.filter(
-      (account) => account.status === "connected",
-    ).length,
-  };
-
-  const activities = [...dummyActivityData].sort(
-    (a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
-
-  const statCards = [
-    {
-      label: "Scheduled Posts",
-      value: stats.scheduled,
-      icon: ClockIcon,
-      description: "Posts planned for publishing",
-    },
-    {
-      label: "Published Posts",
-      value: stats.published,
-      icon: CheckCircleIcon,
-      description: "Successfully published posts",
-    },
-    {
-      label: "Connected Accounts",
-      value: stats.connectedAccounts,
-      icon: Share2Icon,
-      description: "Your connected social profiles",
-    },
+  const { user } = useAuthContext();
+  const query = useDashboard();
+  if (query.isPending) return <DataStatus label="Loading your dashboard..." />;
+  if (!query.data) return <DataStatus error={apiErrorMessage(query.error)} onRetry={() => { void query.refetch(); }} />;
+  const { stats, activities } = query.data;
+  const cards = [
+    { label: "Upcoming Posts", value: stats.scheduled, icon: ClockIcon, path: "/scheduler", description: "Posts waiting to publish" },
+    { label: "Published Posts", value: stats.published, icon: CheckCircleIcon, path: "/scheduler", description: "Confirmed publications" },
+    { label: "Connected Accounts", value: stats.connectedAccounts, icon: Share2Icon, path: "/accounts", description: "Connected social profiles" },
+    { label: "AI Generations", value: stats.generations, icon: SparklesIcon, path: "/ai-composer", description: "Content saved to your workspace" },
   ];
-
-  return (
-    <section aria-labelledby="dashboard-heading" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2
-            id="dashboard-heading"
-            className="text-2xl font-semibold text-ink"
-          >
-            Welcome back!
-          </h2>
-          <p className="mt-2 text-sm text-ink-muted">
-            Here’s an overview of your social media activity.
-          </p>
-        </div>
-
-        <p
-          id="stats-notice"
-          className="rounded-full border border-line bg-surface-soft px-3 py-2 text-xs font-medium text-brand"
-        >
-          Demo data · Not connected to live activity
-        </p>
+  return <section aria-labelledby="dashboard-heading" className="space-y-6">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 id="dashboard-heading" className="text-2xl font-semibold text-ink">Welcome back{user?.name ? `, ${user.name}` : ""}!</h2>
+        <p className="mt-2 text-sm text-ink-muted">Here is your social media activity, saved in your workspace.</p>
       </div>
-
-      <dl
-        aria-describedby="stats-notice"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-      >
-        {statCards.map(({ label, value, icon: Icon, description }) => (
-          <div
-            key={label}
-            className="min-w-0 rounded-2xl border border-line bg-surface p-6"
-          >
-            <dt className="flex items-center justify-between gap-4">
-              <span className="text-sm font-medium text-ink-muted">
-                {label}
-              </span>
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface-soft text-brand">
-                <Icon
-                  aria-hidden="true"
-                  className="size-6"
-                  strokeWidth={1.75}
-                />
-              </span>
-            </dt>
-
-            <dd className="mt-4">
-              <span className="block text-3xl font-semibold tracking-tight text-ink tabular-nums">
-                {value}
-              </span>
-              <span className="mt-2 block text-sm text-ink-muted">
-                {description}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      <section
-        aria-labelledby="recent-activity-heading"
-        aria-describedby="stats-notice"
-        className="overflow-hidden rounded-2xl border border-line bg-surface"
-      >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
-          <h2
-            id="recent-activity-heading"
-            className="text-sm font-medium text-ink"
-          >
-            Recent Activity
-          </h2>
-          <span className="shrink-0 text-xs text-ink-muted">
-            {activities.length} {activities.length === 1 ? "event" : "events"}
-          </span>
-        </div>
-
-        {activities.length === 0 ? (
-          <div className="flex min-h-52 flex-col items-center justify-center px-6 py-10 text-center">
-            <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-canvas text-ink-muted">
-              <ActivityIcon
-                aria-hidden="true"
-                className="size-6"
-                strokeWidth={1.5}
-              />
-            </div>
-            <p className="text-sm font-medium text-ink">No activity yet</p>
-            <p className="mt-2 max-w-sm text-xs leading-relaxed text-ink-muted">
-              Connect accounts and schedule posts to see events here.
-            </p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-line">
-            {activities.map((activity) => {
-              const Icon = activityIcons[activity.type];
-
-              return (
-                <li
-                  key={activity.id}
-                  className="flex items-start gap-4 px-4 py-5 sm:px-6"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-soft text-brand">
-                    <Icon
-                      aria-hidden="true"
-                      className="size-5"
-                      strokeWidth={1.75}
-                    />
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                      <h3 className="text-sm font-medium text-ink">
-                        {activity.title}
-                      </h3>
-                      <time
-                        dateTime={activity.createdAt}
-                        className="shrink-0 text-xs text-ink-muted"
-                      >
-                        {dateFormatter.format(new Date(activity.createdAt))}
-                      </time>
-                    </div>
-                    <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                      {activity.description}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <button type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }} className="flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-ink-muted hover:text-brand disabled:opacity-60">
+        <RefreshCwIcon aria-hidden="true" className={`size-4 ${query.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        {query.isFetching ? "Refreshing..." : "Refresh"}
+      </button>
+    </div>
+    {query.isError && <DataStatus error={apiErrorMessage(query.error, "Unable to refresh. Showing the last loaded dashboard.")} onRetry={() => { void query.refetch(); }} />}
+    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map(({ label, value, icon: Icon, path, description }) => <div key={label} className="rounded-2xl border border-line bg-surface p-6">
+        <dt className="flex items-center justify-between gap-3"><Link to={path} className="text-sm font-medium text-ink-muted hover:text-brand">{label}</Link><Icon aria-hidden="true" className="size-5 text-brand" /></dt>
+        <dd className="mt-4"><span className="block text-3xl font-semibold tabular-nums text-ink">{value}</span><span className="mt-2 block text-sm text-ink-muted">{description}</span></dd>
+      </div>)}
+    </dl>
+    {stats.failed > 0 && <p role="status" className="rounded-xl border border-negative/20 bg-surface px-5 py-4 text-sm text-negative">{stats.failed} {stats.failed === 1 ? "post needs" : "posts need"} attention. <Link to="/scheduler" className="font-medium underline">Review failed posts</Link></p>}
+    <section aria-labelledby="recent-activity-heading" className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4"><h2 id="recent-activity-heading" className="text-sm font-medium">Recent Activity</h2><span className="text-xs text-ink-muted">{activities.length} recent events</span></div>
+      {activities.length === 0 ? <div className="space-y-3 px-6 py-12 text-center text-ink-muted"><ActivityIcon aria-hidden="true" className="mx-auto size-8 text-brand" /><p>No activity yet</p><p className="text-sm">Connect accounts, generate content, and schedule your first post.</p><Link to="/accounts" className="inline-block text-sm font-medium text-brand underline">Connect an account</Link></div> :
+        <ul className="divide-y divide-line">{activities.map(activity => <li key={activity._id} className="flex items-start gap-4 px-5 py-5">
+          <ActivityIcon aria-hidden="true" className="mt-1 size-5 shrink-0 text-brand" />
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><h3 className="text-sm font-medium">{labels[activity.actionType] ?? "Workspace activity"}</h3><time className="text-xs text-ink-muted" dateTime={activity.createdAt}>{formatDate(activity.createdAt)}</time></div><p className="mt-1 break-words text-sm text-ink-muted">{activity.description}</p></div>
+        </li>)}</ul>}
     </section>
-  );
+  </section>;
 }
