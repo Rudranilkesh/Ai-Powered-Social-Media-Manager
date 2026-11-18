@@ -4,6 +4,7 @@ import { ZernioApiError } from "@zernio/node";
 import zernio from "../config/Zernio.js";
 import { AuthRequest } from "../middlewares/auth.middlewares.js";
 import { Account } from "../models/Accounts.js";
+import { recordActivity } from "../services/activityService.js";
 
 // get all accounts
 //get /api/accounts
@@ -34,18 +35,7 @@ export const addAccount = async (
     res.status(401).json({ message: "Not authorized" });
     return;
   }
-  try {
-    const { platform, handle, avatarUrl } = req.body;
-    const account = await Account.create({
-      user: req.user._id,
-      platform,
-      handle,
-      avatarUrl,
-    });
-    res.status(201).json(account);
-  } catch {
-    res.status(500).json({ message: "Server Error" });
-  }
+  res.status(410).json({ message: "Connect accounts through the platform authorization flow, then sync the verified connections." });
 };
 
 // disconnect account
@@ -83,6 +73,7 @@ export const disconnectAccount = async (
       }
     }
     await Account.deleteOne({ _id: account._id, user: req.user._id });
+    await recordActivity(req.user._id, "ACCOUNT_DISCONNECTED", `Disconnected the ${account.platform} account.`);
     res.json({ message: "Account disconnected successfully" });
   } catch {
     res.status(500).json({ message: "Server Error" });

@@ -10,8 +10,9 @@ const userSchema = new mongoose.Schema({
     },
     password:{
         type: String,
-        required: true
+        select: false
     },
+    clerkUserId: {type: String, unique: true, sparse: true},
     name: {
         type: String,
         required: true,

@@ -9,9 +9,10 @@ interface AccountListProps {
         status: string;
     }[];
     onDisconnect: (accountId: string) => Promise<void>
+    disconnectingId?: string;
 }
 
-const AccountList = ({ accounts, onDisconnect }: AccountListProps) => {
+const AccountList = ({ accounts, onDisconnect, disconnectingId }: AccountListProps) => {
     const handleDisconnect = async (accountId: string) => {
         const confirm = window.confirm("Are you sure you want to disconnect this account?")
         if (!confirm) return;
@@ -64,6 +65,7 @@ const AccountList = ({ accounts, onDisconnect }: AccountListProps) => {
                         </div>
                         <button
                         type="button" aria-label={`Disconnect ${meta.name} account ${account.handle}`}
+                        disabled={Boolean(disconnectingId)} aria-busy={disconnectingId === account._id}
                         onClick={()=> handleDisconnect(account._id)} title="Disconnect account" className="ml-2 p-1.5 rounded-lg text-slate-300 group-hover:text-red-500 transition-all">
                             <UnplugIcon className="size-4"/>
                         </button>

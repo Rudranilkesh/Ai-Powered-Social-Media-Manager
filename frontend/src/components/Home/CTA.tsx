@@ -1,7 +1,9 @@
+import { useAuthContext } from "../../context/auth-context";
 import { Link } from "react-router-dom";
 import { ArrowRightIcon } from "lucide-react";
 
 export default function CTA() {
+    const { user } = useAuthContext();
     return (
         <section className="py-20" style={{ background: "var(--color-surface)" }}>
             <div className="max-w-6xl mx-auto px-5 sm:px-8">
@@ -23,18 +25,18 @@ export default function CTA() {
                             <br />
                             <span className="text-brand italic">media today</span>
                         </h2>
-                        <p className="mt-6 text-ink-muted max-w-lg mx-auto  text-lg">Join thousands of creators and marketers who trust SocialSync AI to grow their audience on autopilot.</p>
+                        <p className="mt-6 text-ink-muted max-w-lg mx-auto  text-lg">Bring your connected accounts, AI captions, and publishing queue into one workspace.</p>
 
                         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-                            <Link to="/signup" className="bg-brand text-on-brand rounded-full font-semibold hover:bg-brand-hover hover:shadow-[0_8px_24px_color-mix(in_srgb,var(--color-brand)_35%,transparent)] inline-flex items-center gap-2 text-[15px] px-10 py-4 w-full sm:w-auto justify-center">
-                                Get Started Free <ArrowRightIcon className="size-4" />
+                            <Link to={user ? "/dashboard" : "/signup"} className="bg-brand text-on-brand rounded-full font-semibold hover:bg-brand-hover hover:shadow-[0_8px_24px_color-mix(in_srgb,var(--color-brand)_35%,transparent)] inline-flex items-center gap-2 text-[15px] px-10 py-4 w-full sm:w-auto justify-center">
+                                {user ? "Open dashboard" : "Get Started Free"} <ArrowRightIcon className="size-4" />
                             </Link>
                             <a href="#pricing" className="bg-transparent text-ink border-[1.5px] border-line rounded-full font-medium hover:bg-brand/5 hover:border-brand/20 inline-flex items-center gap-2 text-[15px] px-10 py-4 w-full sm:w-auto justify-center">
                                 View Pricing
                             </a>
                         </div>
 
-                        <p className="mt-6 text-xs text-ink-muted">No credit card required · Cancel anytime</p>
+                        <p className="mt-6 text-xs text-ink-muted">Free development access · No credit card required</p>
                     </div>
                 </div>
             </div>
