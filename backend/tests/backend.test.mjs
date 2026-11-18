@@ -4,13 +4,13 @@ import { once } from "node:events";
 import { spawnSync } from "node:child_process";
 import { Writable } from "node:stream";
 import express from "express";
-import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { User } from "../models/User.ts";
-import { registerUser, loginUser } from "../controllers/authController.ts";
+import { sessionToken } from "./helpers/clerk.mjs";
 import { protect } from "../middlewares/auth.middlewares.ts";
 import { errorHandler } from "../middlewares/error.middlewares.ts";
+import { Account } from "../models/Accounts.ts";
+import { ActivityLog } from "../models/Activitylog.ts";
 
 process.env.JWT_SECRET = "backend-review-test-secret-not-for-real-sessions";
 process.env.ZERNIO_API_KEY = "backend-review-test-key";
@@ -18,8 +18,7 @@ process.env.FRONTEND_URL = "http://localhost:5173";
 
 const id = new mongoose.Types.ObjectId();
 const user = { _id: id, id: id.toString(), name: "Test User", email: "test@example.com", zernioProfileId: "profile-a" };
-const password = "test-password-123";
-const passwordHash = await bcrypt.hash(password, 4);
+test.beforeEach(t => { t.mock.method(ActivityLog, "create", async data => data); t.mock.method(Account, "updateMany", async () => ({ modifiedCount: 0 })); });
 
 function response() {
     return {
@@ -43,7 +42,7 @@ test("GET /api/activity is protected and returns the user's activity", async (t)
             async populate() { return activity; },
         };
     });
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const app = express();
     app.use("/api/activity", activityRouter);
     app.use(errorHandler);
@@ -57,7 +56,7 @@ test("GET /api/activity is protected and returns the user's activity", async (t)
             await denied.arrayBuffer();
         }
         assert.equal(find.mock.callCount(), 0);
-        const result = await fetch(url, { headers: { Authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } });
+        const result = await fetch(url, { headers: { Authorization: "Bearer " + sessionToken() } });
         assert.equal(result.status, 200);
         assert.deepEqual(await result.json(), activity);
         assert.equal(find.mock.callCount(), 1);
@@ -111,113 +110,6 @@ test("activity controller handles database rejection without leaking details", a
     assert.ok(!JSON.stringify(res.body).includes("private"));
 });
 
-for (const body of [undefined, {}, { name: " ", email: "bad", password }, { name: "Test", email: { $ne: null }, password }, { name: "Test", email: "test@example.com", password: "short" }, { name: "Test", email: "test@example.com", password: "a".repeat(73) }]) {
-    test("registration rejects invalid input before a database query: " + JSON.stringify(body), async (t) => {
-        const query = t.mock.method(User, "findOne", async () => null);
-        const create = t.mock.method(User, "create", async () => user);
-        const res = response();
-        await registerUser({ body }, res);
-        assert.equal(res.statusCode, 400);
-        assert.equal(query.mock.callCount(), 0);
-        assert.equal(create.mock.callCount(), 0);
-    });
-}
-
-test("registration normalizes email, hashes the password, and signs a verifiable JWT", async (t) => {
-    t.mock.method(User, "findOne", async (filter) => {
-        assert.deepEqual(filter, { email: "test@example.com" });
-        return null;
-    });
-    t.mock.method(User, "create", async (data) => {
-        assert.equal(data.name, "Test User");
-        assert.equal(data.email, "test@example.com");
-        assert.notEqual(data.password, password);
-        assert.ok(await bcrypt.compare(password, data.password));
-        return { ...user, password: data.password };
-    });
-    const res = response();
-    await registerUser({ body: { name: " Test User ", email: " TEST@EXAMPLE.COM ", password } }, res);
-    assert.equal(res.statusCode, 201);
-    assert.equal(jwt.verify(res.body.token, process.env.JWT_SECRET).id, id.toString());
-    assert.equal(res.body.password, undefined);
-});
-
-test("registration handles a concurrent duplicate email without leaking database details", async (t) => {
-    t.mock.method(User, "findOne", async () => null);
-    t.mock.method(User, "create", async () => { throw Object.assign(new Error("private index details"), { code: 11000 }); });
-    const res = response();
-    await registerUser({ body: { name: user.name, email: user.email, password } }, res);
-    assert.equal(res.statusCode, 400);
-    assert.equal(res.body.message, "User already exists");
-});
-
-for (const body of [undefined, {}, { email: { $ne: null }, password }, { email: user.email, password: {} }]) {
-    test("login rejects invalid input before a database query: " + JSON.stringify(body), async (t) => {
-        const query = t.mock.method(User, "findOne", async () => null);
-        const res = response();
-        await loginUser({ body }, res);
-        assert.equal(res.statusCode, 400);
-        assert.equal(query.mock.callCount(), 0);
-    });
-}
-
-test("login verifies the password and does not return its hash", async (t) => {
-    t.mock.method(User, "findOne", async () => ({ ...user, password: passwordHash }));
-    const res = response();
-    await loginUser({ body: { email: user.email, password } }, res);
-    assert.equal(res.statusCode, 200);
-    assert.equal(jwt.verify(res.body.token, process.env.JWT_SECRET).id, id.toString());
-    assert.equal(res.body.password, undefined);
-});
-
-test("wrong passwords are rejected", async (t) => {
-    t.mock.method(User, "findOne", async () => ({ ...user, password: passwordHash }));
-    const res = response();
-    await loginUser({ body: { email: user.email, password: "wrong-password" } }, res);
-    assert.equal(res.statusCode, 401);
-});
-
-test("database errors are not exposed in login responses", async (t) => {
-    t.mock.method(User, "findOne", async () => { throw new Error("private database hostname"); });
-    const res = response();
-    await loginUser({ body: { email: user.email, password } }, res);
-    assert.equal(res.statusCode, 500);
-    assert.equal(res.body.message, "Server Error");
-});
-
-test("valid bearer tokens load a user without the password", async (t) => {
-    t.mock.method(User, "findById", () => ({ select: async (selection) => {
-        assert.equal(selection, "-password");
-        return user;
-    } }));
-    const req = { headers: { authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } };
-    let nextCalls = 0;
-    await protect(req, response(), () => nextCalls++);
-    assert.equal(nextCalls, 1);
-    assert.equal(req.user, user);
-});
-
-test("tokens for deleted users never enter protected routes", async (t) => {
-    t.mock.method(User, "findById", () => ({ select: async () => null }));
-    const res = response();
-    let nextCalls = 0;
-    await protect({ headers: { authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } }, res, () => nextCalls++);
-    assert.equal(res.statusCode, 401);
-    assert.equal(nextCalls, 0);
-});
-
-for (const token of ["invalid", jwt.sign({ id: id.toString() }, process.env.JWT_SECRET, { expiresIn: -1 }), jwt.sign({ id: { $ne: null } }, process.env.JWT_SECRET), jwt.sign({ id: id.toString() }, process.env.JWT_SECRET, { algorithm: "HS384" })]) {
-    test("invalid, expired, or malformed JWTs fail closed: " + token.slice(0, 12), async (t) => {
-        const query = t.mock.method(User, "findById", () => ({ select: async () => user }));
-        const res = response();
-        let nextCalls = 0;
-        await protect({ headers: { authorization: "Bearer " + token } }, res, () => nextCalls++);
-        assert.equal(res.statusCode, 401);
-        assert.equal(nextCalls, 0);
-        assert.equal(query.mock.callCount(), 0);
-    });
-}
-
 test("account schema accepts connected accounts and rejects unsupported platforms", async () => {
     const { Account } = await import("../models/Accounts.ts");
     const valid = new Account({ user: id, platform: "twitter", handle: "@test" });
@@ -233,7 +125,7 @@ test("OAuth uses the user's saved profile and a configured callback, never the O
     t.mock.method(zernio.connect, "getConnectUrl", async (options) => {
         assert.deepEqual(options.path, { platform: "twitter" });
         assert.equal(options.query.profileId, "profile-a");
-        assert.equal(options.query.redirect_url, "http://localhost:5173/accounts");
+        assert.equal(options.query.redirect_url, "http://localhost:5173/accounts?connection=complete");
         return { data: { authUrl: "https://example.com/oauth" } };
     });
     const res = response();
@@ -282,7 +174,8 @@ test("sync scopes updates to the current user and does not expose stored tokens"
         assert.deepEqual(filter, { user: id, zernioAccountId: "account-a" });
         assert.equal(values.status, "disconnected");
         assert.equal(options.runValidators, true);
-        return { _id: "local-account", ...values, accessToken: "private-access", refreshToken: "private-refresh" };
+        assert.equal(options.includeResultMetadata, true);
+        return { value: { _id: "local-account", ...values, accessToken: "private-access", refreshToken: "private-refresh" }, lastErrorObject: { updatedExisting: true } };
     });
     const res = response();
     await syncAccounts({ user }, res);
@@ -319,12 +212,12 @@ test("configuration errors name a missing variable without revealing credentials
 });
 
 test("database lookup failures return 500 rather than a misleading authentication failure", async (t) => {
-    t.mock.method(User, "findById", () => ({ select: async () => { throw new Error("private database details"); } }));
+    t.mock.method(User, "findOne", () => ({ select: async () => { throw new Error("private database details"); } }));
     const res = response();
     let nextCalls = 0;
-    await protect({ headers: { authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } }, res, () => nextCalls++);
+    await protect({ headers: { authorization: "Bearer " + sessionToken() } }, res, () => nextCalls++);
     assert.equal(res.statusCode, 500);
-    assert.equal(res.body.message, "Server Error");
+    assert.ok(!res.body.message.includes("private"));
     assert.equal(nextCalls, 0);
 });
 
@@ -359,7 +252,7 @@ test("sync reads subsequent cursor pages and ignores accounts from another profi
             pagination: { nextCursor: query.cursor ? null : "next-page" },
         },
     }));
-    const update = t.mock.method(Account, "findOneAndUpdate", async (_filter, values) => ({ _id: "local", ...values }));
+    const update = t.mock.method(Account, "findOneAndUpdate", async (_filter, values) => ({ value: { _id: "local", ...values }, lastErrorObject: { updatedExisting: true } }));
     const res = response();
     await syncAccounts({ user }, res);
     assert.equal(res.statusCode, 200);
@@ -409,38 +302,7 @@ test("accounts have a unique per-user remote-account index", async () => {
     assert.ok(Account.schema.indexes().some(([keys, options]) => keys.user === 1 && keys.zernioAccountId === 1 && options.unique));
 });
 
-test("HTTP registration, login, JWT authorization, and OAuth URL generation work together", async (t) => {
-    const { default: authRouter } = await import("../routes/authRoutes.ts");
-    const { default: socialRouter } = await import("../routes/socialAuth.routes.ts");
-    const { default: zernio } = await import("../config/Zernio.ts");
-    let stored;
-    t.mock.method(User, "findOne", async () => stored || null);
-    t.mock.method(User, "create", async (data) => { stored = { ...user, ...data }; return stored; });
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
-    t.mock.method(zernio.connect, "getConnectUrl", async () => ({ data: { authUrl: "https://example.com/oauth" } }));
-    const app = express();
-    app.use(express.json());
-    app.use("/api/auth", authRouter);
-    app.use("/api/oauth", socialRouter);
-    app.use(errorHandler);
-    const server = app.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const base = "http://127.0.0.1:" + server.address().port;
-    const post = (path, body) => fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    try {
-        const registered = await post("/api/auth/register", { name: user.name, email: user.email, password });
-        assert.equal(registered.status, 201);
-        assert.equal((await post("/api/auth/register", { name: user.name, email: user.email, password })).status, 400);
-        const loggedIn = await post("/api/auth/login", { email: user.email, password });
-        assert.equal(loggedIn.status, 200);
-        const { token } = await loggedIn.json();
-        const connected = await fetch(base + "/api/oauth/twitter/url", { headers: { Authorization: "Bearer " + token } });
-        assert.equal(connected.status, 200);
-        assert.deepEqual(await connected.json(), { url: "https://example.com/oauth" });
-    } finally { await new Promise((resolve) => server.close(resolve)); }
-});
-
-for (const [override, expected] of [[{ JWT_SECRET: "" }, "JWT_SECRET is not configured"], [{ JWT_SECRET: "short" }, "JWT_SECRET must be at least 32 bytes"], [{ MONGODB_URI: "" }, "MONGODB_URI is not configured"], [{ ZERNIO_API_KEY: "" }, "ZERNIO_API_KEY is not configured"], [{ PORT: "invalid" }, "PORT must be an integer"]]) {
+for (const [override, expected] of [[{ CLERK_SECRET_KEY: "" }, "CLERK_SECRET_KEY is not configured"], [{ CLERK_PUBLISHABLE_KEY: "" }, "CLERK_PUBLISHABLE_KEY is not configured"], [{ MONGODB_URI: "" }, "MONGODB_URI is not configured"], [{ ZERNIO_API_KEY: "" }, "ZERNIO_API_KEY is not configured"], [{ PORT: "invalid" }, "PORT must be an integer"]]) {
     test("startup fails clearly for invalid configuration: " + Object.keys(override)[0], () => {
         const result = spawnSync(process.execPath, ["--import", "tsx", "server.ts"], {
             cwd: new URL("../", import.meta.url),
@@ -568,11 +430,11 @@ test("installed Zernio SDK sends DELETE and throws a typed provider 404 for clea
     await assert.rejects(client.accounts.deleteAccount({ path: { accountId: "remote-account" } }), (error) => error instanceof ZernioApiError && error.statusCode === 404);
 });
 
-test("DELETE /api/accounts/:id is JWT-protected and uses the account controller", async (t) => {
+test("DELETE /api/accounts/:id is Clerk-protected and uses the account controller", async (t) => {
     const { default: accountRouter } = await import("../routes/account.routes.ts");
     const { Account } = await import("../models/Accounts.ts");
     const { default: zernio } = await import("../config/Zernio.ts");
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    t.mock.method(User, "findOne", () => ({ select: async () => user }));
     t.mock.method(Account, "findOne", async (filter) => { assert.equal(filter.user, id); return { _id: id, user: id, zernioAccountId: "remote-account" }; });
     t.mock.method(zernio.accounts, "deleteAccount", async () => ({ response: new globalThis.Response(null, { status: 200 }) }));
     const remove = t.mock.method(Account, "deleteOne", async () => ({ deletedCount: 1 }));
@@ -585,17 +447,17 @@ test("DELETE /api/accounts/:id is JWT-protected and uses the account controller"
     try {
         assert.equal((await fetch(url, { method: "DELETE" })).status, 401);
         assert.equal(remove.mock.callCount(), 0);
-        const result = await fetch(url, { method: "DELETE", headers: { Authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) } });
+        const result = await fetch(url, { method: "DELETE", headers: { Authorization: "Bearer " + sessionToken() } });
         assert.equal(result.status, 200);
         assert.equal(remove.mock.callCount(), 1);
     } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
-test("GET and POST /api/accounts require JWTs and use the current user's records", async (t) => {
+test("accounts list owned records and reject manual connections after authentication", async (t) => {
     const { default: accountRouter } = await import("../routes/account.routes.ts");
     const { Account } = await import("../models/Accounts.ts");
     const listed = { _id: id.toString(), user: id.toString(), platform: "twitter", handle: "@test" };
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const find = t.mock.method(Account, "find", (filter) => {
         assert.deepEqual(filter, { user: id });
         return { select: async (projection) => {
@@ -614,7 +476,7 @@ test("GET and POST /api/accounts require JWTs and use the current user's records
     const server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     const url = "http://127.0.0.1:" + server.address().port + "/api/accounts";
-    const authorization = "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET);
+    const authorization = "Bearer " + sessionToken();
     try {
         assert.equal((await fetch(url)).status, 401);
         assert.equal((await fetch(url, { method: "POST" })).status, 401);
@@ -624,17 +486,18 @@ test("GET and POST /api/accounts require JWTs and use the current user's records
         assert.equal(result.status, 200);
         assert.deepEqual(await result.json(), [listed]);
         const added = await fetch(url, { method: "POST", headers: { Authorization: authorization, "Content-Type": "application/json" }, body: JSON.stringify({ platform: "twitter", handle: "@test", avatarUrl: "https://example.com/avatar.png", user: "foreign-user", accessToken: "must-ignore" }) });
-        assert.equal(added.status, 201);
-        assert.deepEqual(await added.json(), listed);
+        assert.equal(added.status, 410);
+        assert.match((await added.json()).message, /authorization flow/);
+        assert.equal(create.mock.callCount(), 0);
     } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
 test("account handler errors do not expose database details", async (t) => {
-    const { getAccounts, addAccount } = await import("../controllers/account.Controller.ts");
+    const { getAccounts } = await import("../controllers/account.Controller.ts");
     const { Account } = await import("../models/Accounts.ts");
     t.mock.method(Account, "find", () => { throw new Error("private account details"); });
     t.mock.method(Account, "create", async () => { throw new Error("private account details"); });
-    for (const handler of [getAccounts, addAccount]) {
+    for (const handler of [getAccounts]) {
         const res = response();
         await handler({ user, body: { platform: "twitter", handle: "@test" } }, res);
         assert.equal(res.statusCode, 500);
@@ -644,6 +507,7 @@ test("account handler errors do not expose database details", async (t) => {
 
 const pollinationsTestKey = "sk_pollinations_test_key";
 const generatedImageUrl = "https://media.pollinations.ai/" + "a".repeat(64);
+const generatedImageData = "data:image/png;base64,iVBORw==";
 const persistedImageUrl = "https://res.cloudinary.com/test/image/upload/ai-generations/coffee.png";
 
 function setGenerationEnv(t, name, value) {
@@ -699,7 +563,7 @@ test("Pollinations image requests use the documented endpoint, fixed model, and 
         assert.ok(options.signal instanceof AbortSignal);
         return pollinationsImageResponse();
     });
-    assert.equal(await generatePollinationsImage(prompt), generatedImageUrl);
+    assert.equal(await generatePollinationsImage(prompt), generatedImageData);
     assert.equal(request.mock.callCount(), 1);
     assert.equal(deadline.mock.callCount(), 1);
 });
@@ -725,11 +589,11 @@ for (const key of [undefined, "pk_app_key"]) {
 }
 
 for (const link of ["https://untrusted.example/image.png", generatedImageUrl + "?key=" + pollinationsTestKey, "https://media.pollinations.ai/" + pollinationsTestKey, undefined]) {
-    test("Pollinations rejects missing, untrusted, or credential-bearing image links: " + (link ? "invalid link" : "missing link"), async (t) => {
+    test("Pollinations uploads bytes without using missing or untrusted provider links: " + (link ? "invalid link" : "missing link"), async (t) => {
         setGenerationEnv(t, "Polination_API_KEY", pollinationsTestKey);
         const { generatePollinationsImage } = await import("../services/pollinations.service.ts");
         t.mock.method(globalThis, "fetch", async () => pollinationsImageResponse(link || ""));
-        await assert.rejects(generatePollinationsImage("Coffee beans"));
+        assert.equal(await generatePollinationsImage("Coffee beans"), generatedImageData);
     });
 }
 
@@ -767,7 +631,7 @@ test("generation persists the Pollinations image in Cloudinary before saving its
     await mockGeminiText(t, JSON.stringify({ content: "Fresh coffee #coffee", imagePrompt: "Red cup of coffee" }, null, 2));
     const create = await mockGenerationCreate(t);
     const upload = await mockCloudinaryUpload(t, async (source, options) => {
-        assert.equal(source, generatedImageUrl);
+        assert.equal(source, generatedImageData);
         assert.equal(options.folder, "ai-generations");
         assert.equal(create.mock.callCount(), 0);
         return { secure_url: persistedImageUrl };
@@ -890,7 +754,7 @@ test("POST /api/posts/generate is protected and returns a saved generation", asy
     const { default: postRouter } = await import("../routes/postRoutes.ts");
     await mockGeminiText(t, JSON.stringify({ content: "Fresh coffee", imagePrompt: "Coffee beans" }));
     const create = await mockGenerationCreate(t);
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const app = express();
     app.use(express.json());
     app.use("/api/posts", postRouter);
@@ -900,7 +764,7 @@ test("POST /api/posts/generate is protected and returns a saved generation", asy
     const url = "http://127.0.0.1:" + server.address().port + "/api/posts/generate";
     try {
         assert.equal((await fetch(url, { method: "POST" })).status, 401);
-        const result = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET), "Content-Type": "application/json" }, body: JSON.stringify({ prompt: "Coffee launch", generateImage: false }) });
+        const result = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + sessionToken(), "Content-Type": "application/json" }, body: JSON.stringify({ prompt: "Coffee launch", generateImage: false }) });
         assert.equal(result.status, 201);
         assert.equal((await result.json()).content, "Fresh coffee");
         assert.equal(create.mock.callCount(), 1);
@@ -911,7 +775,13 @@ async function postApi(t) {
     const { default: postRouter } = await import("../routes/postRoutes.ts");
     const { post: Post } = await import("../models/post.model.ts");
     const { cloudinary } = await import("../config/cloudinary.ts");
-    t.mock.method(User, "findById", () => ({ select: async () => user }));
+    const { Account } = await import("../models/Accounts.ts");
+    t.mock.method(Account, "find", async filter => {
+        assert.equal(filter.user, id);
+        assert.equal(filter.status, "connected");
+        return [{ platform: "twitter", zernioAccountId: "provider-twitter" }];
+    });
+    t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const create = t.mock.method(Post, "create", async (data) => {
         await new Post(data).validate();
         return { _id: "scheduled-post-test", ...data };
@@ -926,7 +796,7 @@ async function postApi(t) {
     t.after(() => new Promise((resolve) => server.close(resolve)));
     return {
         url: "http://127.0.0.1:" + server.address().port + "/api/posts",
-        headers: { Authorization: "Bearer " + jwt.sign({ id: id.toString() }, process.env.JWT_SECRET) },
+        headers: { Authorization: "Bearer " + sessionToken() },
         create, upload, Post,
     };
 }
@@ -1075,5 +945,17 @@ for (const path of ["", "/generations"]) {
         const result = await fetch(api.url + path, { headers: api.headers });
         assert.equal(result.status, 500);
         assert.ok(!(await result.text()).includes("private"));
+    });
+}
+
+for (const kind of ["empty", "declared oversized", "streamed oversized"]) {
+    test("Pollinations rejects " + kind + " image data", async t => {
+        setGenerationEnv(t, "Polination_API_KEY", pollinationsTestKey);
+        const { generatePollinationsImage } = await import("../services/pollinations.service.ts");
+        t.mock.method(globalThis, "fetch", async () => new globalThis.Response(
+            kind === "empty" ? null : new Uint8Array(kind === "streamed oversized" ? 10 * 1024 * 1024 + 1 : 4),
+            { headers: { "Content-Type": "image/png", ...(kind === "declared oversized" ? { "Content-Length": String(10 * 1024 * 1024 + 1) } : {}) } },
+        ));
+        await assert.rejects(generatePollinationsImage("Coffee beans"), /image data|10 MB/);
     });
 }

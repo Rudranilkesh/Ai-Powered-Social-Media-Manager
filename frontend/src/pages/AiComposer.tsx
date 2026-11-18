@@ -1,51 +1,57 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import { ArrowRightIcon, ImageIcon, Loader2Icon, SparklesIcon } from "lucide-react";
-import { dummyGenerationData } from "../assets/assets";
+import { Link } from "react-router-dom";
+import { AlertTriangleIcon, ArrowRightIcon, ImageIcon, Loader2Icon, SparklesIcon } from "lucide-react";
+import toast from "react-hot-toast";
 import RecentGenerations from "../components/RecentGenerations";
 import type { Generation } from "../components/RecentGenerations";
 import GenerationScheduleDialog from "../components/GenerationScheduleDialog";
-import type { SchedulerContext } from "../components/PostQueuePanel";
+import { useGeneratePost, useGenerations } from "../api/queries";
+import { apiErrorMessage } from "../api/errors";
+import DataStatus from "../components/DataStatus";
 
 
 const AiComposer = () => {
 
   const [prompt, setPrompt] = useState("");
   const [tone, setTone] = useState("Professional");
-  const [generateimage, setGenerateImage] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const generationTimer = useRef<number | null>(null);
-  const [generations, setGenerations] = useState<Generation[]>(() => [...dummyGenerationData]);
+  const [generateimage, setGenerateImage] = useState(false);
+  const generation = useGeneratePost();
+  const history = useGenerations();
+  const loading = generation.isPending;
+  const pending = useRef(false);
+  const mounted = useRef(false);
+  const pendingToast = useRef<string | null>(null);
+  const [generationError, setGenerationError] = useState("");
 
   //Scheduling state
   const [activeScheduler, setActiveScheduler] = useState<Generation | null>(null);
   const [scheduleNotice, setScheduleNotice] = useState("");
-  const { addScheduledPost } = useOutletContext<SchedulerContext>();
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
-      if (generationTimer.current !== null) window.clearTimeout(generationTimer.current);
+      mounted.current = false;
+      if (pendingToast.current) toast.dismiss(pendingToast.current);
     };
   }, []);
 
-  const handleGenerate = () => {
-    if (loading || generationTimer.current !== null || !prompt.trim()) return;
-    const idea = prompt.trim();
-    setLoading(true);
-    // Demo result and sample image until the generation API is connected.
-    generationTimer.current = window.setTimeout(() => {
-      const result: Generation = {
-        _id: crypto.randomUUID(),
-        prompt: idea,
-        content: `Demo ${tone.toLowerCase()} post: ${idea}`,
-        tone,
-        createdAt: new Date().toISOString(),
-        ...(generateimage ? { mediaUrl: dummyGenerationData[0]?.mediaUrl } : {}),
-      };
-      setGenerations((current) => [result, ...current]);
-      setLoading(false);
-      generationTimer.current = null;
-    }, 2000);
+  const handleGenerate = async () => {
+    if (pending.current || !prompt.trim() || prompt.length > 2000) return;
+    pending.current = true; setGenerationError("");
+    const notification = toast.loading("Generating your post...", { id: "generate-post" }); pendingToast.current = notification;
+    try {
+      const result = await generation.mutateAsync({ prompt: prompt.trim(), tone, generateImage: generateimage });
+      if (mounted.current) {
+        if (result.imageWarning) toast("Post text saved. The optional image could not be generated or stored.", { id: notification, duration: 7000, icon: <AlertTriangleIcon aria-hidden="true" className="size-5 text-caution" /> });
+        else toast.success("Post generated and saved.", { id: notification });
+        pendingToast.current = null;
+      }
+    } catch (error) {
+      if (mounted.current) {
+        const message = apiErrorMessage(error, "Unable to generate your post. Please try again.");
+        setGenerationError(message); toast.error(message, { id: notification }); pendingToast.current = null;
+      }
+    } finally { pending.current = false; }
   };
 
   const tones = ["Professional", "Creative","Funny","Minimalist","Excited"];
@@ -66,26 +72,29 @@ const AiComposer = () => {
               Your idea
             </label>
             <span className="shrink-0 text-xs tabular-nums text-ink-muted">
-              {prompt.length} {prompt.length === 1 ? "character" : "characters"}
+              {prompt.length}/2000 characters
             </span>
           </div>
           <textarea
             id="ai-composer-prompt"
             aria-describedby="ai-composer-prompt-hint"
             rows={4}
+            maxLength={2000}
+            disabled={loading}
             placeholder="e.g. Announce our new eco-friendly coffee beans to people who love a great morning brew."
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             className="block min-h-40 w-full resize-y border-0 bg-transparent px-5 pb-5 pt-3 text-base leading-7 text-ink placeholder:text-ink-muted focus:outline-none"
           />
           <div className="flex flex-col gap-3 border-t border-line bg-canvas/50 px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-            <p id="ai-composer-prompt-hint" className="min-w-0 text-xs leading-5 text-ink-muted">Add your audience, tone, or key details.</p>
+            <p id="ai-composer-prompt-hint" className="min-w-0 text-xs leading-5 text-ink-muted">Add your audience and key details. Optional images use additional provider quota.</p>
             <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0">
               <button
                 type="button"
                 role="switch"
                 aria-label="Include an AI-generated image"
                 aria-checked={generateimage}
+                disabled={loading}
                 onClick={() => setGenerateImage((current) => !current)}
                 className="inline-flex min-h-11 shrink-0 items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
               >
@@ -112,6 +121,8 @@ const AiComposer = () => {
           </div>
         </div>
 
+        {generationError && <p role="alert" className="text-sm text-negative">{generationError}</p>}
+
 
         {/* Writing tone */}
         <div role="group" aria-label="Writing tone" className="flex flex-wrap justify-center gap-2">
@@ -120,6 +131,7 @@ const AiComposer = () => {
               key={t}
               type="button"
               aria-pressed={tone === t}
+              disabled={loading}
               onClick={() => setTone(t)}
               className={"min-h-9 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none " + (tone === t
                 ? "border-brand bg-brand text-on-brand shadow-sm hover:border-brand-hover hover:bg-brand-hover"
@@ -136,20 +148,21 @@ const AiComposer = () => {
       {scheduleNotice && <p role="status" className="rounded-xl border border-line bg-surface-soft px-4 py-3 text-sm text-ink">
         {scheduleNotice} <Link to="/scheduler" className="font-semibold text-brand underline underline-offset-4">View queue</Link>
       </p>}
-      <RecentGenerations generations={generations} onSchedule={(generation) => {
+      {history.isPending && <DataStatus label="Loading your saved generations..." />}
+      {history.isError && <DataStatus error={apiErrorMessage(history.error)} onRetry={() => { void history.refetch(); }} />}
+      {history.data && <RecentGenerations generations={history.data} onSchedule={(generation) => {
         setScheduleNotice("");
         setActiveScheduler(generation);
-      }} />
+      }} />}
 
       {/*Scheduler Model*/}
       {activeScheduler && <GenerationScheduleDialog
         key={activeScheduler._id}
         generation={activeScheduler}
         onClose={() => setActiveScheduler(null)}
-        onScheduled={(post) => {
-          addScheduledPost(post);
+        onScheduled={() => {
           setActiveScheduler(null);
-          setScheduleNotice("Post added to Upcoming.");
+          setScheduleNotice("Post scheduled and saved.");
         }}
       />}
 

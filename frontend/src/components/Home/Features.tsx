@@ -1,4 +1,4 @@
-import { CalendarDaysIcon, Wand2Icon, Share2Icon, ZapIcon, BarChart3Icon, HashIcon } from "lucide-react";
+import { CalendarDaysIcon, Wand2Icon, Share2Icon, ZapIcon, BarChart3Icon, ImageIcon, HistoryIcon } from "lucide-react";
 
 const features = [
     {
@@ -17,7 +17,7 @@ const features = [
     {
         icon: BarChart3Icon,
         title: "Activity Dashboard",
-        description: "Get a bird's eye view of all published posts, scheduled content, and engagement activity in one place.",
+        description: "Get a bird's eye view of confirmed publications, queued posts, and recent workspace activity in one place.",
         color: "bg-surface-soft text-brand",
     },
     {
@@ -27,15 +27,15 @@ const features = [
         color: "bg-surface-soft text-brand",
     },
     {
-        icon: ZapIcon,
-        title: "Instant Publishing",
-        description: "Need to go live now? Publish immediately or schedule for peak engagement times with full timezone support.",
+        icon: ImageIcon,
+        title: "Media Uploads",
+        description: "Attach an image or video, preview the full media, and keep it with your scheduled post.",
         color: "bg-surface-soft text-brand",
     },
     {
-        icon: HashIcon,
-        title: "Hashtag Suggestions",
-        description: "Get AI-powered hashtag suggestions to reach a wider audience.",
+        icon: HistoryIcon,
+        title: "Saved Generations",
+        description: "Return to your saved AI captions and images, edit a caption, and schedule it for connected platforms.",
         color: "bg-surface-soft text-brand",
     },
 ];

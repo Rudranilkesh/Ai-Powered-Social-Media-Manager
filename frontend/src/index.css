@@ -27,6 +27,18 @@
     outline-offset: 3px;
 }
 
+.app-toast {
+    --toast-success: var(--color-positive);
+    --toast-error: var(--color-negative);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-toast, .app-toast * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
 * {
     box-sizing: border-box;
 }

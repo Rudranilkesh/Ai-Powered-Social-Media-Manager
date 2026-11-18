@@ -3,6 +3,7 @@ import { AccountsListResponse, ProfilesListResponse } from "@zernio/node";
 import zernio from "../config/Zernio.js";
 import { User, UserDocument } from "../models/User.js";
 import { Account } from "../models/Accounts.js";
+import { recordActivity } from "../services/activityService.js";
 import { AuthRequest } from "../middlewares/auth.middlewares.js";
 
 const supportedPlatforms = ["twitter", "linkedin", "facebook", "instagram"] as const;
@@ -40,6 +41,7 @@ export const generateAuthUrl = async (req: AuthRequest, res: Response): Promise<
     }
     try {
         const redirectUrl = new URL("/accounts", process.env.FRONTEND_URL || "http://localhost:5173");
+        redirectUrl.searchParams.set("connection", "complete");
         if (!["http:", "https:"].includes(redirectUrl.protocol)) throw new Error("Invalid FRONTEND_URL");
         const profileId = await getOrCreateZernioProfile(req.user);
         const result = await zernio.connect.getConnectUrl({
@@ -61,9 +63,14 @@ export const syncAccounts = async (req: AuthRequest, res: Response): Promise<voi
         res.status(401).json({ message: "Not authorized" });
         return;
     }
+    if (!req.user.zernioProfileId) {
+        res.json([]);
+        return;
+    }
     try {
-        const profileId = await getOrCreateZernioProfile(req.user);
+        const profileId = req.user.zernioProfileId;
         const syncedAccounts = [];
+        const remoteAccounts: NonNullable<AccountsListResponse["accounts"]> = [];
         const seenCursors = new Set<string>();
         let cursor: string | undefined;
         do {
@@ -73,11 +80,18 @@ export const syncAccounts = async (req: AuthRequest, res: Response): Promise<voi
             });
             const data: AccountsListResponse | undefined = result.data;
             if (!Array.isArray(data?.accounts)) throw new Error("Zernio returned invalid accounts");
-            for (const remote of data.accounts) {
+            remoteAccounts.push(...data.accounts);
+            const nextCursor = data.pagination && "nextCursor" in data.pagination ? data.pagination.nextCursor : undefined;
+            if (nextCursor && seenCursors.has(nextCursor)) throw new Error("Zernio repeated a pagination cursor");
+            cursor = nextCursor || undefined;
+            if (cursor) seenCursors.add(cursor);
+        } while (cursor);
+        const seenIds: string[] = [];
+            for (const remote of remoteAccounts) {
                 const remoteProfileId = typeof remote.profileId === "string" ? remote.profileId : remote.profileId?._id;
                 const platform = supportedPlatforms.find((item) => item === remote.platform);
                 if (typeof remote._id !== "string" || !remote._id.trim() || !platform || remoteProfileId !== profileId) continue;
-                const account = await Account.findOneAndUpdate(
+                const result = await Account.findOneAndUpdate(
                     { user: req.user._id, zernioAccountId: remote._id },
                     {
                         user: req.user._id,
@@ -87,9 +101,14 @@ export const syncAccounts = async (req: AuthRequest, res: Response): Promise<voi
                         status: remote.isActive === false || remote.needsReconnection ? "disconnected" : "connected",
                         avatarUrl: remote.profilePicture,
                     },
-                    { upsert: true, returnDocument: "after", runValidators: true },
+                    { upsert: true, returnDocument: "after", runValidators: true, includeResultMetadata: true },
                 );
+                const account = result.value;
                 if (account) {
+                    seenIds.push(remote._id);
+                    if (!result.lastErrorObject?.updatedExisting && account.status === "connected") {
+                        await recordActivity(req.user._id, "ACCOUNT_CONNECTED", `Connected the ${platform} account.`);
+                    }
                     syncedAccounts.push({
                         _id: account._id, user: account.user, platform: account.platform,
                         handle: account.handle, zernioAccountId: account.zernioAccountId,
@@ -97,11 +116,8 @@ export const syncAccounts = async (req: AuthRequest, res: Response): Promise<voi
                     });
                 }
             }
-            const nextCursor = data.pagination && "nextCursor" in data.pagination ? data.pagination.nextCursor : undefined;
-            if (nextCursor && seenCursors.has(nextCursor)) throw new Error("Zernio repeated a pagination cursor");
-            cursor = nextCursor || undefined;
-            if (cursor) seenCursors.add(cursor);
-        } while (cursor);
+        // Reconcile only after every provider page was fetched successfully.
+        await Account.updateMany({ user: req.user._id, zernioAccountId: { $type: "string", $nin: seenIds } }, { $set: { status: "disconnected" } });
         res.json(syncedAccounts);
     } catch {
         res.status(502).json({ message: "Unable to sync social accounts. Please try again." });

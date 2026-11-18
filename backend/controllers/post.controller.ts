@@ -7,6 +7,9 @@ import { post as Post } from "../models/post.model.js";
 import { generatePollinationsImage } from "../services/pollinations.service.js";
 import { cloudinary } from "../config/cloudinary.js";
 import type { UploadApiResponse } from "cloudinary";
+import { canonicalPlatform, connectedAccounts } from "../services/connectedAccounts.js";
+import type { StoredPlatform } from "../services/connectedAccounts.js";
+import { recordActivity } from "../services/activityService.js";
 
 //generate post
 //post /api/posts/generate
@@ -22,7 +25,7 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
         return;
     }
     try {
-        const ai = new GoogleGenAI({ apiKey: getRequiredEnv("GEMINI_API_KEY") });
+        const ai = new GoogleGenAI({ apiKey: getRequiredEnv("GEMINI_API_KEY"), httpOptions: { timeout: 45000 } });
         // Gemini handles text only. Pollinations handles the optional image below.
         const textResponse = await ai.interactions.create({
             model: "gemini-4-hydrogen",
@@ -55,10 +58,10 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
         let imageWarning = "";
         if (generateImage) {
             try {
-                const tempUrl = await generatePollinationsImage(imagePrompt);
-                // Persist the remote image: https://cloudinary.com/documentation/node_image_and_video_upload
-                const uploadResult = await cloudinary.uploader.upload(tempUrl, {
-                    folder: "ai-generations",
+                const imageData = await generatePollinationsImage(imagePrompt);
+                // Persist the image bytes directly: https://cloudinary.com/documentation/node_image_and_video_upload
+                const uploadResult = await cloudinary.uploader.upload(imageData, {
+                    folder: "ai-generations", timeout: 60000,
                 });
                 if (!uploadResult.secure_url) throw new Error("Cloudinary returned no secure image URL");
                 mediaUrl = uploadResult.secure_url;
@@ -76,6 +79,7 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
             mediaUrl,
             mediaType: mediaUrl ? "image" : undefined,
         });
+        await recordActivity(req.user._id, "POST_GENERATED", "Generated and saved a new post.");
         res.status(201).json({ ...generation.toObject(), ...(imageWarning ? { imageWarning } : {}) });
     } catch {
         console.error("Post generation failed");
@@ -170,6 +174,18 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
             }
         }
 
+        const selectedPlatforms = [...new Set((parsedPlatforms as StoredPlatform[]).map(canonicalPlatform))];
+        const accounts = await connectedAccounts(req.user._id, selectedPlatforms);
+        const available = new Set(accounts.map(account => canonicalPlatform(account.platform)));
+        if (!selectedPlatforms.every(platform => available.has(platform))) {
+            res.status(400).json({ message: "Connect an active social account for every selected platform before scheduling." });
+            return;
+        }
+        if (selectedPlatforms.includes("instagram") && !req.file && !mediaUrl) {
+            res.status(400).json({ message: "Instagram posts require an image or video." });
+            return;
+        }
+
         if (req.file) {
             const buffer = req.file.buffer;
             // https://cloudinary.com/documentation/node_image_and_video_upload#the_upload_stream_method
@@ -193,12 +209,13 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
         const post = await Post.create({
             user: req.user._id,
             content: content.trim(),
-            platforms: parsedPlatforms,
+            platforms: selectedPlatforms,
             scheduledfor: scheduledDate,
             mediaUrl,
             mediaType,
             status,
         });
+        await recordActivity(req.user._id, "POST_SCHEDULED", `Scheduled a post for ${selectedPlatforms.join(", ")}.`, post._id);
         res.status(201).json(post);
     } catch {
         console.error("Post scheduling failed");

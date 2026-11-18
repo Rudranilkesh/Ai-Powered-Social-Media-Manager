@@ -1,78 +1,100 @@
 import cron from "node-cron";
-import type { CreatePostData } from "@zernio/node";
+import { ZernioApiError } from "@zernio/node";
+import type { CreatePostData, Post as ProviderPost } from "@zernio/node";
 import { post as Post } from "../models/post.model.js";
-import { Account } from "../models/Accounts.js";
-import { ActivityLog } from "../models/Activitylog.js";
+import { connectedAccounts, canonicalPlatform } from "./connectedAccounts.js";
+import { recordActivity } from "./activityService.js";
 import zernio from "../config/Zernio.js";
 
-export const initScheduler = () =>{
-    cron.schedule("* * * * *", async ()=>{
+type StoredPost = InstanceType<typeof Post>;
+
+async function applyProviderStatus(post: StoredPost, remote: ProviderPost | undefined) {
+    if (!remote?.status) throw new Error("Provider returned no publishing status");
+    if (remote._id) post.providerPostId = remote._id;
+    if (remote.status === "published") {
+        post.status = "published";
+        post.publishedAt = new Date();
+        post.publishError = undefined;
+    } else if (remote.status === "scheduled" || remote.status === "publishing") {
+        if (!post.providerPostId) throw new Error("Provider returned no post ID");
+        post.status = "publishing";
+        post.publishError = undefined;
+    } else {
+        post.status = "failed";
+        post.publishError = remote.status === "partial"
+            ? "Only some destinations published. Check your social accounts before scheduling another copy."
+            : "The provider could not publish this post. Check your account connections before scheduling another copy.";
+    }
+    await post.save();
+    if (post.status === "published") {
+        await recordActivity(post.user, "POST_PUBLISHED", `Published post to ${post.platforms.map(canonicalPlatform).join(", ")}.`, post._id);
+    } else if (post.status === "failed") {
+        await recordActivity(post.user, "POST_FAILED", post.publishError!, post._id);
+    }
+}
+
+export const initScheduler = () => {
+    return cron.schedule("* * * * *", async () => {
         try {
-            const now = new Date();
-            const postsToPublish = await Post.find({status: "scheduled", scheduledfor: {$lte: now}});
-
-            for (const post of postsToPublish) {
-                try {
-                    const accounts = await Account.find({
-                        user: post.user,
-                        platform: {$in: post.platforms},
-                        status: "connected",
-                        zernioAccountId: {$exists: true}
-                    })
-
-                    if(accounts.length === 0){
-                        console.log(`No connected Zernio accounts found for post ${post._id}`);
+            const posts = await Post.find({ $or: [
+                { status: "scheduled", scheduledfor: { $lte: new Date() } },
+                { status: "publishing" },
+            ] });
+            for (const post of posts) {
+                // Recheck accepted jobs without sending a second publication request.
+                if (post.status === "publishing") {
+                    if (!post.providerPostId) {
+                        post.status = "failed";
+                        post.publishError = "Publication has no provider reference. Check your social accounts before scheduling another copy.";
+                        await post.save();
                         continue;
                     }
-                    const zernioPlatforms = accounts.map((acc)=>({
-                        platform: acc.platform,
-                        accountId: acc.zernioAccountId!
-                    }))
-
-                    const payload: CreatePostData["body"] = {
-                        content: post.content,
-                        publishNow: true,
-                        ...(post.mediaUrl ? {mediaItems: [{type: post.mediaType === "video" ? "video" : "image",
-                        url: post.mediaUrl}]} : {}),
-                        platforms: zernioPlatforms,
+                    try {
+                        const response = await zernio.posts.getPost({ path: { postId: post.providerPostId }, signal: AbortSignal.timeout(45000), throwOnError: true });
+                        await applyProviderStatus(post, response.data?.post);
+                    } catch (error) {
+                        if (error instanceof ZernioApiError && error.statusCode === 404) {
+                            post.status = "failed";
+                            post.publishError = "The provider no longer has this post. Check your social accounts before scheduling another copy.";
+                            await post.save();
+                            await recordActivity(post.user, "POST_FAILED", post.publishError, post._id);
+                        }
+                        // A transient status-check failure is not a confirmed publication failure.
+                        console.error("Unable to check pending publication", post._id.toString());
                     }
+                    continue;
+                }
+                try {
+                    const accounts = await connectedAccounts(post.user, post.platforms);
+                    const platforms = [...new Set(post.platforms.map(canonicalPlatform))];
+                    const available = new Set(accounts.map(account => canonicalPlatform(account.platform)));
+                    if (!platforms.length || platforms.some(platform => !available.has(platform))) {
+                        post.status = "failed";
+                        post.publishError = "A selected account is disconnected. Reconnect it before scheduling another copy.";
+                        await post.save();
+                        await recordActivity(post.user, "POST_FAILED", post.publishError, post._id);
+                        continue;
+                    }
+                    const payload: CreatePostData["body"] = {
+                        content: post.content, publishNow: true,
+                        ...(post.mediaUrl ? { mediaItems: [{ type: post.mediaType === "video" ? "video" : "image", url: post.mediaUrl }] } : {}),
+                        platforms: accounts.map(account => ({ platform: canonicalPlatform(account.platform), accountId: account.zernioAccountId! })),
+                    };
                     const response = await zernio.posts.createPost({
-                        body: payload,
-                        // Keep retries of the same stored post tied to one provider request.
+                        body: payload, signal: AbortSignal.timeout(60000),
                         headers: { "Idempotency-Key": `socialsync-post-${post._id}` },
                         throwOnError: true,
                     });
-                    const data = response.data;
-                    const publishedPost = data && "post" in data ? data.post : undefined;
-                    if (publishedPost?.status !== "published") {
-                        throw new Error("Zernio did not confirm complete publication");
-                    }
-
-                    post.status = "published";
-                    await post.save();
-
-                    try {
-                        await ActivityLog.create({
-                            user: post.user,
-                            actionType: "POST_PUBLISHED",
-                            description: `Published post to ${accounts.map((account) => account.platform).join(", ")}`,
-                            relatedPost: post._id,
-                        });
-                    } catch {
-                        // A logging failure must not undo a confirmed publication.
-                        console.error("Unable to record published-post activity", post._id.toString());
-                    }
+                    await applyProviderStatus(post, response.data && "post" in response.data ? response.data.post : undefined);
                 } catch {
                     console.error("Unable to publish scheduled post", post._id.toString());
+                    // Keep a confirmed provider ID for diagnosis; never automatically send another copy.
                     post.status = "failed";
+                    post.publishError = "Publication could not be confirmed. Check your social accounts before scheduling another copy.";
                     await post.save();
+                    await recordActivity(post.user, "POST_FAILED", post.publishError, post._id);
                 }
             }
-            if(postsToPublish.length > 0){
-                console.log(`Evaluated ${postsToPublish.length} posts at ${now.toISOString()}`);
-            }
-        } catch {
-            console.error("Unable to process scheduled posts");
-        }
+        } catch { console.error("Unable to process scheduled posts"); }
     }, { noOverlap: true });
-}
+};

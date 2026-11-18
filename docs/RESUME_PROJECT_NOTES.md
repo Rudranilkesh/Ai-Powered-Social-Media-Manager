@@ -6,7 +6,11 @@
 
 **Code snapshot reviewed:** 16 November 2026.
 
-This document describes the current implementation. The React workspace and backend APIs exist, but several workspace interactions still use demo data rather than calling those APIs. Automatic social publishing is still pending. The resume wording below reflects that distinction.
+**Authentication update, 17 November 2026:** Clerk sessions now authenticate both the frontend and backend through a completed AuthContext. Legacy JWT login is retired, and existing password accounts have an explicit ownership-verified linking flow. See [the current authentication guide](CLERK_AUTHENTICATION.md); authentication details below describe the earlier snapshot.
+
+This document describes the 16 November snapshot. The React workspace and backend APIs exist, but several workspace interactions still use demo data rather than calling those APIs. Automatic social publishing was still pending in that snapshot. The resume wording below reflects that distinction.
+
+> Current integration update (18 November 2026): Clerk sessions now authenticate the frontend and backend, and the dashboard, accounts, AI Studio, and scheduler use persisted API data. The scheduler handles provider-confirmed publishing. Billing remains a frontend preview. See [current integration details](FRONTEND_BACKEND_INTEGRATION.md); the snapshot below is historical.
 
 ## 1. Short version for a resume
 
