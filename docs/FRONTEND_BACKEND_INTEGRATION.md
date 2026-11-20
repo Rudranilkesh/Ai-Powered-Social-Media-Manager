@@ -48,7 +48,7 @@ Scheduling a saved generation reuses its permanent media URL and allows editing 
 
 The browser sends `content`, `platforms`, and an ISO UTC `scheduledFor`. The MongoDB schema retains its existing `scheduledfor` field; the frontend normalizes that field when reading records.
 
-Both client and server validate nonblank content, selected connected platforms, and a future date/time. The app enforces 280 characters for Twitter, 2200 when Instagram is selected, and 3000 otherwise. Instagram also requires media. Browser date/time inputs use the user's displayed local timezone.
+Both client and server validate nonblank content, selected connected platforms, and a future date/time. The backend enforces the 280-unit JavaScript string length limit for Twitter. The frontend also applies a limit of 2200 for Instagram and 3000 otherwise. Both layers require media for Instagram. Browser date/time inputs use the user's displayed local timezone.
 
 The normal server initializes the scheduler once. Every minute it evaluates due jobs and checks accepted pending publications:
 
