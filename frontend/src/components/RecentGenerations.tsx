@@ -1,4 +1,5 @@
 import { HistoryIcon, WandSparklesIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import type { Generation } from "../api/types";
 export type { Generation } from "../api/types";
@@ -71,6 +72,7 @@ export default function RecentGenerations({ generations, onSchedule }: {
                 >
                   Schedule Post
                 </button>
+                <Link to={`/compose?generation=${encodeURIComponent(gen._id)}`} className="rounded-lg px-4 py-2 text-center text-sm font-medium text-brand hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-brand">Save as draft</Link>
               </article>
             );
           })}

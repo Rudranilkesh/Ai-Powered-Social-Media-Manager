@@ -1,15 +1,63 @@
-import { GoogleGenAI } from "@google/genai";
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/auth.middlewares.js";
-import { getRequiredEnv } from "../config/env.js";
+import type { Types } from "mongoose";
 import { Generation } from "../models/Generations.js";
 import { post as Post } from "../models/post.model.js";
-import { generatePollinationsImage } from "../services/pollinations.service.js";
-import { cloudinary } from "../config/cloudinary.js";
-import type { UploadApiResponse } from "cloudinary";
-import { canonicalPlatform, connectedAccounts } from "../services/connectedAccounts.js";
+import { uploadPostMedia } from "../services/postMedia.js";
+import { canonicalPlatform, connectedAccounts, contentLimits } from "../services/connectedAccounts.js";
 import type { StoredPlatform } from "../services/connectedAccounts.js";
 import { recordActivity } from "../services/activityService.js";
+import { CaptionUnavailableError, GENERATION_STREAM_TYPE, IMAGE_WARNING, generateCaptionText, generatePostImage, streamCaption } from "../services/postGeneration.js";
+
+async function sendGenerationStream(res: Response, user: Types.ObjectId, prompt: string, tone: string, generateImage: boolean) {
+    const disconnect = new AbortController();
+    res.once("close", () => disconnect.abort());
+    res.vary("Accept");
+    res.set({
+        "Content-Type": `${GENERATION_STREAM_TYPE}; charset=utf-8`,
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+    });
+    res.flushHeaders();
+
+    function send(event: { type: "delta"; text: string } | { type: "error"; message: string } |
+        { type: "saved" | "complete"; generation: object }) {
+        if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`);
+    }
+
+    try {
+        const content = await streamCaption(prompt, tone, disconnect.signal, text => send({ type: "delta", text }));
+        if (disconnect.signal.aborted) return;
+        const generation = await Generation.create({ user, prompt, tone, content, mediaUrl: "" });
+        const saved = generation.toObject();
+        send({ type: "saved", generation: saved });
+        const activity = recordActivity(user, "POST_GENERATED", "Generated and saved a new post.");
+
+        let result = saved;
+        let imageWarning = "";
+        if (generateImage && !disconnect.signal.aborted) {
+            const imageBrief = `Create a visual for a social media post. Illustrate this topic without overlay text: ${Array.from(prompt).slice(0, 600).join("")}`;
+            const mediaUrl = await generatePostImage(imageBrief);
+            if (mediaUrl) {
+                try {
+                    generation.mediaUrl = mediaUrl;
+                    generation.mediaType = "image";
+                    await generation.save();
+                    result = generation.toObject();
+                } catch { imageWarning = IMAGE_WARNING; }
+            } else imageWarning = IMAGE_WARNING;
+        }
+        await activity;
+        send({ type: "complete", generation: { ...result, ...(imageWarning ? { imageWarning } : {}) } });
+    } catch (error) {
+        if (!disconnect.signal.aborted) {
+            console.error(error instanceof CaptionUnavailableError ? "Gemini unavailable during caption generation" : "Streaming post generation failed");
+            send({ type: "error", message: error instanceof CaptionUnavailableError ? error.message : "Unable to finish generating your caption. Please try again." });
+        }
+    } finally {
+        if (!res.destroyed) res.end();
+    }
+}
 
 //generate post
 //post /api/posts/generate
@@ -24,19 +72,17 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
         res.status(400).json({ message: "Provide a prompt of 1–2000 characters, a valid tone, and a boolean generateImage value" });
         return;
     }
+    if (req.headers?.accept === GENERATION_STREAM_TYPE) {
+        await sendGenerationStream(res, req.user._id, prompt.trim(), tone.trim(), generateImage);
+        return;
+    }
     try {
-        const ai = new GoogleGenAI({ apiKey: getRequiredEnv("GEMINI_API_KEY"), httpOptions: { timeout: 45000 } });
         // Gemini handles text only. Pollinations handles the optional image below.
-        const textResponse = await ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            stream: false,
-            input: `Generate a social media post based on this prompt: "${prompt.trim()}".
+        const rawText = await generateCaptionText(`Generate a social media post based on this prompt: "${prompt.trim()}".
             Tone: ${tone.trim()}.
             Include relevant hashtags.
             Format the response as JSON with "content" and "imagePrompt" fields.
-            The "imagePrompt" should be a highly descriptive prompt for an image generator that complements the post.`,
-        });
-        const rawText = textResponse.output_text?.trim() || "";
+            The "imagePrompt" should be a highly descriptive prompt for an image generator that complements the post.`);
         let content = rawText;
         let imagePrompt = prompt.trim();
         try {
@@ -54,22 +100,8 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
             return;
         }
 
-        let mediaUrl = "";
-        let imageWarning = "";
-        if (generateImage) {
-            try {
-                const imageData = await generatePollinationsImage(imagePrompt);
-                // Persist the image bytes directly: https://cloudinary.com/documentation/node_image_and_video_upload
-                const uploadResult = await cloudinary.uploader.upload(imageData, {
-                    folder: "ai-generations", timeout: 60000,
-                });
-                if (!uploadResult.secure_url) throw new Error("Cloudinary returned no secure image URL");
-                mediaUrl = uploadResult.secure_url;
-            } catch {
-                console.warn("Image generation or Cloudinary upload failed");
-                imageWarning = "The image could not be generated or saved. Your text post was saved.";
-            }
-        }
+        const mediaUrl = generateImage ? await generatePostImage(imagePrompt) : "";
+        const imageWarning = generateImage && !mediaUrl ? IMAGE_WARNING : "";
         // Save the generation with the permanent Cloudinary URL, when available.
         const generation = await Generation.create({
             user: req.user._id,
@@ -81,7 +113,11 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
         });
         await recordActivity(req.user._id, "POST_GENERATED", "Generated and saved a new post.");
         res.status(201).json({ ...generation.toObject(), ...(imageWarning ? { imageWarning } : {}) });
-    } catch {
+    } catch (error) {
+        if (error instanceof CaptionUnavailableError) {
+            res.status(503).json({ message: error.message });
+            return;
+        }
         console.error("Post generation failed");
         res.status(500).json({ message: "Unable to generate post. Please try again." });
     }
@@ -148,8 +184,16 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
         res.status(400).json({ message: "Provide content, valid platforms, a future scheduledFor date, and a draft or scheduled status" });
         return;
     }
-    if (parsedPlatforms.includes("twitter") && content.trim().length > 280) {
+    const caption = content.trim();
+    const selectedPlatforms = [...new Set((parsedPlatforms as StoredPlatform[]).map(canonicalPlatform))];
+    if (selectedPlatforms.includes("twitter") && caption.length > contentLimits.twitter) {
         res.status(400).json({ message: "Twitter posts must be 280 characters or fewer" });
+        return;
+    }
+
+    const captionLimit = Math.min(...selectedPlatforms.map(platform => contentLimits[platform]));
+    if (caption.length > captionLimit) {
+        res.status(400).json({ message: `Keep this post within ${captionLimit} characters for the selected platforms.` });
         return;
     }
 
@@ -174,7 +218,6 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
             }
         }
 
-        const selectedPlatforms = [...new Set((parsedPlatforms as StoredPlatform[]).map(canonicalPlatform))];
         const accounts = await connectedAccounts(req.user._id, selectedPlatforms);
         const available = new Set(accounts.map(account => canonicalPlatform(account.platform)));
         if (!selectedPlatforms.every(platform => available.has(platform))) {
@@ -187,29 +230,17 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
         }
 
         if (req.file) {
-            const buffer = req.file.buffer;
-            // https://cloudinary.com/documentation/node_image_and_video_upload#the_upload_stream_method
-            const result = await new Promise<UploadApiResponse>((resolve, reject) => {
-                const stream = cloudinary.uploader.upload_stream({ resource_type: "auto", folder: "SocialSyncAI" }, (error, result) => {
-                    if (error) {
-                        reject(error);
-                    } else if (!result?.secure_url || !["image", "video"].includes(result.resource_type)) {
-                        reject(new Error("Cloudinary returned no valid image or video URL"));
-                    } else {
-                        resolve(result);
-                    }
-                });
-                stream.on("error", reject);
-                stream.end(buffer);
-            });
-            mediaUrl = result.secure_url;
-            mediaType = result.resource_type === "video" ? "video" : "image";
+            ({ mediaUrl, mediaType } = await uploadPostMedia(req.file.buffer));
         }
 
         const post = await Post.create({
             user: req.user._id,
-            content: content.trim(),
+            content: caption,
             platforms: selectedPlatforms,
+            destinations: accounts.map(account => ({
+                accountId: account._id, zernioAccountId: account.zernioAccountId, handle: account.handle,
+                platform: canonicalPlatform(account.platform), content: caption,
+            })),
             scheduledfor: scheduledDate,
             mediaUrl,
             mediaType,

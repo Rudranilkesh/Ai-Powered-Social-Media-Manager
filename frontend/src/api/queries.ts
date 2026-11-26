@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthContext } from "../context/auth-context";
 import type { Account, DashboardData, Generation, Post, PostRecord, ScheduleInput } from "./types";
 import { normalizePost, canonicalPlatform } from "./types";
+import { GENERATION_STREAM_TYPE, readGenerationResponse } from "./generationStream";
+import type { GenerationProgress } from "./generationStream";
 
 export function useAccounts() {
     const { api, user } = useAuthContext();
@@ -55,12 +57,16 @@ export function useGeneratePost() {
     const { api, user } = useAuthContext();
     const client = useQueryClient();
     return useMutation({
-        mutationFn: async (input: { prompt: string; tone: string; generateImage: boolean }) =>
-            (await api.post<Generation>("/posts/generate", input, { timeout: 240000 })).data,
+        mutationFn: async ({ signal, onProgress, ...input }: { prompt: string; tone: string; generateImage: boolean; signal: AbortSignal; onProgress: (event: GenerationProgress) => void }) => {
+            const response = await api.post<Generation | ReadableStream<Uint8Array>>("/posts/generate", input, {
+                headers: { Accept: GENERATION_STREAM_TYPE }, responseType: "stream", signal, timeout: 240000,
+            });
+            return readGenerationResponse(response.data, String(response.headers["content-type"] ?? ""), onProgress);
+        },
         onSuccess: async generation => {
             await client.cancelQueries({ queryKey: [user?._id, "generations"] });
             client.setQueryData<Generation[]>([user?._id, "generations"], current => current ? [generation, ...current.filter(item => item._id !== generation._id)] : current);
-            await client.invalidateQueries({ queryKey: [user?._id, "generations"] });
+            void client.invalidateQueries({ queryKey: [user?._id, "generations"] });
             void client.invalidateQueries({ queryKey: [user?._id, "dashboard"] });
         },
     });

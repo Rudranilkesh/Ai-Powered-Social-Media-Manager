@@ -39,7 +39,7 @@ test("dashboard aggregates only the current user's persisted records", async t =
     t.mock.method(Post, "countDocuments", async filter => {
         assert.equal(filter.user, user._id);
         if (typeof filter.status === "object") { assert.deepEqual(filter.status, { $in: ["scheduled", "publishing"] }); return 4; }
-        return { published: 8, failed: 1 }[filter.status];
+        return { published: 8, failed: 1, draft: 2 }[filter.status];
     });
     t.mock.method(Account, "countDocuments", async filter => {
         assert.equal(filter.user, user._id);
@@ -54,7 +54,8 @@ test("dashboard aggregates only the current user's persisted records", async t =
     });
     const res = response();
     await getDashboard({ user, query: { user: "someone-else" } }, res);
-    assert.deepEqual(res.body, { stats: { scheduled: 4, published: 8, failed: 1, connectedAccounts: 2, generations: 6 }, activities: [{ description: "Published a post" }] });
+    assert.deepEqual(res.body, { stats: { scheduled: 4, published: 8, failed: 1, connectedAccounts: 2, generations: 6 },
+        activities: [{ description: "Published a post" }], firstPost: { connected: true, drafted: true, scheduled: true } });
 });
 
 test("dashboard rejects missing authentication and hides database details", async t => {

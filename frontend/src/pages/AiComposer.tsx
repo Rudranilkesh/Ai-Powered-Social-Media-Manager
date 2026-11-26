@@ -7,6 +7,7 @@ import type { Generation } from "../components/RecentGenerations";
 import GenerationScheduleDialog from "../components/GenerationScheduleDialog";
 import { useGeneratePost, useGenerations } from "../api/queries";
 import { apiErrorMessage } from "../api/errors";
+import { GenerationStreamError } from "../api/generationStream";
 import DataStatus from "../components/DataStatus";
 
 
@@ -18,10 +19,11 @@ const AiComposer = () => {
   const generation = useGeneratePost();
   const history = useGenerations();
   const loading = generation.isPending;
-  const pending = useRef(false);
+  const request = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const pendingToast = useRef<string | null>(null);
   const [generationError, setGenerationError] = useState("");
+  const [captionPreview, setCaptionPreview] = useState<{ text: string; saved?: Generation } | null>(null);
 
   //Scheduling state
   const [activeScheduler, setActiveScheduler] = useState<Generation | null>(null);
@@ -31,27 +33,47 @@ const AiComposer = () => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      request.current?.abort();
       if (pendingToast.current) toast.dismiss(pendingToast.current);
     };
   }, []);
 
   const handleGenerate = async () => {
-    if (pending.current || !prompt.trim() || prompt.length > 2000) return;
-    pending.current = true; setGenerationError("");
+    if (request.current || !prompt.trim() || prompt.length > 2000) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setGenerationError("");
+    setCaptionPreview(null);
     const notification = toast.loading("Generating your post...", { id: "generate-post" }); pendingToast.current = notification;
+    let captionSaved = false;
     try {
-      const result = await generation.mutateAsync({ prompt: prompt.trim(), tone, generateImage: generateimage });
+      const result = await generation.mutateAsync({
+        prompt: prompt.trim(), tone, generateImage: generateimage, signal: controller.signal,
+        onProgress: event => {
+          if (!mounted.current || controller.signal.aborted) return;
+          if (event.type === "delta") {
+            setCaptionPreview(current => ({ text: (current?.text ?? "") + event.text }));
+          } else {
+            captionSaved = true;
+            setCaptionPreview({ text: event.generation.content, saved: event.generation });
+            if (generateimage) toast.loading("Caption saved. Adding the image...", { id: notification });
+          }
+        },
+      });
       if (mounted.current) {
+        setCaptionPreview(null);
         if (result.imageWarning) toast("Post text saved. The optional image could not be generated or stored.", { id: notification, duration: 7000, icon: <AlertTriangleIcon aria-hidden="true" className="size-5 text-caution" /> });
         else toast.success("Post generated and saved.", { id: notification });
         pendingToast.current = null;
       }
     } catch (error) {
       if (mounted.current) {
-        const message = apiErrorMessage(error, "Unable to generate your post. Please try again.");
+        const message = captionSaved ? "Your caption is saved. Check Recent Generations for the latest image status."
+          : error instanceof GenerationStreamError ? error.message : apiErrorMessage(error, "Unable to generate your post. Please try again.");
         setGenerationError(message); toast.error(message, { id: notification }); pendingToast.current = null;
+        if (captionSaved) void history.refetch();
       }
-    } finally { pending.current = false; }
+    } finally { request.current = null; }
   };
 
   const tones = ["Professional", "Creative","Funny","Minimalist","Excited"];
@@ -112,7 +134,7 @@ const AiComposer = () => {
                 className="inline-flex min-h-11 min-w-36 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-on-brand shadow-sm transition-colors enabled:hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
               >
                 {loading ? (
-                  <><Loader2Icon aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /><span>Generating...</span></>
+                  <><Loader2Icon aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /><span>{captionPreview?.saved && generateimage ? "Adding image..." : "Generating..."}</span></>
                 ) : (
                   <><span>Generate</span><ArrowRightIcon aria-hidden="true" className="size-4" /></>
                 )}
@@ -143,6 +165,17 @@ const AiComposer = () => {
         </div>
 
       </div>
+
+      {captionPreview?.text && <section aria-labelledby="caption-preview-heading" className="space-y-3 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="caption-preview-heading" className="text-base font-semibold text-ink">Caption preview</h2>
+          <p role="status" className="text-xs font-medium text-ink-muted">
+            {captionPreview.saved ? (loading && generateimage ? "Caption saved. Adding image..." : "Caption saved") : loading ? "Writing caption..." : "Incomplete caption"}
+          </p>
+        </div>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{captionPreview.text}</p>
+        {captionPreview.saved && <Link to={`/compose?generation=${encodeURIComponent(captionPreview.saved._id)}`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-brand underline hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-brand">Save caption as draft</Link>}
+      </section>}
 
       {/*AI Generated Posts */}
       {scheduleNotice && <p role="status" className="rounded-xl border border-line bg-surface-soft px-4 py-3 text-sm text-ink">
