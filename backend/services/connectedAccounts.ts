@@ -3,6 +3,8 @@ import { Account } from "../models/Accounts.js";
 
 const aliases = { facebook_page: "facebook", linkedin_page: "linkedin", instagram_business: "instagram" } as const;
 export type Platform = "facebook" | "linkedin" | "instagram" | "twitter";
+export const contentLimits: Record<Platform, number> = { twitter: 280, instagram: 2200, linkedin: 3000, facebook: 3000 };
+
 export type StoredPlatform = Platform | keyof typeof aliases;
 export function canonicalPlatform(platform: StoredPlatform): Platform {
     if (platform === "facebook_page") return "facebook";

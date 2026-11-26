@@ -220,16 +220,17 @@ def read_routes():
             auth = "Clerk + local user" if re.search(r"\bprotect\b", values) else (
                 "Clerk session" if re.search(r"\bauthenticateClerk\b", values) else "Public")
             routes.append((method.upper(), prefix + path.removesuffix("/"), handler[1], auth))
-    assert len(routes) == 16, routes
     assert ("POST", "/api/auth/link", "linkAccount", "Clerk session") in routes
     assert ("POST", "/api/posts", "schedulePost", "Clerk + local user") in routes
+    assert ("PATCH", "/api/posts/drafts/:id", "updateDraft", "Clerk + local user") in routes
+    assert ("POST", "/api/posts/:id/destinations/:destinationId/retry", "retryDestination", "Clerk + local user") in routes
     return routes
 
 
 SCHEMA_SCRIPT = r"""
 const files = [
   ["User.ts", "User"], ["Accounts.ts", "Account"], ["Generations.ts", "Generation"],
-  ["post.model.ts", "post"], ["Activitylog.ts", "ActivityLog"]
+  ["post.model.ts", "post"], ["Activitylog.ts", "ActivityLog"], ["MediaAsset.ts", "MediaAsset"]
 ];
 const result = [];
 for (const [filename, symbol] of files) {

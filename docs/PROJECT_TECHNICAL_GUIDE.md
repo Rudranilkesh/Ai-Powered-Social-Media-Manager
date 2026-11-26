@@ -185,7 +185,7 @@ Disconnect validates the local ObjectId and ownership. A linked provider account
 
 ### Text image and media storage
 
-The current Gemini call uses GoogleGenAI.interactions.create with model string gemini-4-hydrogen and a 45-second SDK HTTP timeout. That is the configured identifier in this revision, not a guarantee of availability or quota for every provider account. The prompt requests JSON containing content and imagePrompt. The controller attempts to parse it and falls back to raw text when parsing fails; it does not enforce a strict JSON response schema.
+The backend uses GoogleGenAI.interactions.create with gemini-3.5-flash-lite and a 45-second budget for caption generation. If the model is temporarily unavailable before caption text is sent, the backend tries gemini-3.8-flash once. AI Studio streams the caption as plain text. The JSON API requests content and imagePrompt and uses the raw text if JSON parsing fails.
 
 The optional Pollinations request is GET https://gen.pollinations.ai/image/{encodedPrompt}, with model tongyi-mai/z-image-turbo, width 1024, height 1024, and seed 0. It sends one request with a 100-second timeout and checks JPEG/PNG/WebP content type, nonempty data, and a 10 MiB streamed response limit. It does not use Leonardo parameters, generate video, poll an image job, or retry the image endpoint automatically. Provider pricing, caching, and free-tier availability are external policies.
 
