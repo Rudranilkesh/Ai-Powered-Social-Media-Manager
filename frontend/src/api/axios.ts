@@ -13,6 +13,8 @@ function apiURL(baseURL: string, origin: string) {
 export function createAuthenticatedApi(getToken: () => Promise<string | null>, baseURL = configuredBaseURL, origin = window.location.origin) {
     const trusted = apiURL(baseURL, origin);
     const client = axios.create({ baseURL: trusted.href.replace(/\/$/, ""), timeout: 150000, withCredentials: false });
+    const defaultAdapters = client.defaults.adapter;
+    client.defaults.adapter = config => axios.getAdapter(config.responseType === "stream" ? "fetch" : defaultAdapters, config)(config);
     client.interceptors.request.use(async config => {
         const target = new URL(client.getUri(config), origin);
         if (target.origin !== trusted.origin || target.username || target.password ||

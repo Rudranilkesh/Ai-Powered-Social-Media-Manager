@@ -23,6 +23,7 @@ export function createApi(handlers: Record<string, Handler>) {
         const handler = handlers[`${method} ${path}`];
         if (!handler) throw new Error(`Unexpected API request: ${method} ${path}`);
         const data = await handler(config);
+        if (data instanceof ReadableStream) return { data, status: 200, statusText: "OK", headers: { "content-type": "application/x-ndjson" }, config };
         return { data: data === undefined ? null : JSON.parse(JSON.stringify(data)), status: 200, statusText: "OK", headers: { "content-type": "application/json" }, config };
     };
     return { api, requests };

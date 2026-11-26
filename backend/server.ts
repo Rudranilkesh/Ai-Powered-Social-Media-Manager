@@ -31,7 +31,7 @@ app.use(cors({
         if (!origin || origin === frontendOrigin) callback(null, true);
         else callback(Object.assign(new Error("Origin is not allowed"), { status: 403 }));
     },
-    methods: ["GET", "POST", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
     credentials: false,
 }));

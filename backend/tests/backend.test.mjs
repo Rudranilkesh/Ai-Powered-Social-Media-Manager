@@ -619,7 +619,7 @@ test("text-only generation saves Gemini output without calling Pollinations", as
     assert.equal(res.body.content, "Fresh coffee #coffee");
     assert.equal(res.body.mediaUrl, "");
     assert.equal(create.mock.calls[0].arguments[0].user, id);
-    assert.equal(text.mock.calls[0].arguments[0].model, "gemini-4-hydrogen");
+    assert.equal(text.mock.calls[0].arguments[0].model, "gemini-3.5-flash-lite");
     assert.ok(text.mock.calls[0].arguments[0].input.includes("Coffee launch"));
     assert.equal(image.mock.callCount(), 0);
     assert.equal(upload.mock.callCount(), 0);
@@ -779,7 +779,7 @@ async function postApi(t) {
     t.mock.method(Account, "find", async filter => {
         assert.equal(filter.user, id);
         assert.equal(filter.status, "connected");
-        return [{ platform: "twitter", zernioAccountId: "provider-twitter" }];
+        return [{ _id: new mongoose.Types.ObjectId(), platform: "twitter", zernioAccountId: "provider-twitter", handle: "@coffee" }];
     });
     t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const create = t.mock.method(Post, "create", async (data) => {
@@ -823,7 +823,7 @@ function mockUploadStream(upload, result = { secure_url: persistedImageUrl, reso
 
 test("post routes require authentication before processing uploads", async (t) => {
     const api = await postApi(t);
-    for (const [method, path] of [["GET", ""], ["GET", "/generations"], ["POST", ""], ["POST", "/generate"]]) {
+    for (const [method, path] of [["GET", ""], ["GET", "/generations"], ["POST", ""], ["POST", "/generate"], ["GET", "/media"], ["POST", "/media"], ["POST", "/drafts"], ["PATCH", "/drafts/one"], ["POST", "/drafts/one/schedule"], ["POST", "/rewrite"], ["PATCH", "/one/schedule"], ["POST", "/one/destinations/two/retry"]]) {
         const result = await fetch(api.url + path, { method, ...(method === "POST" ? { body: scheduleForm(scheduleFields(), "text/plain") } : {}) });
         assert.equal(result.status, 401);
         await result.arrayBuffer();
@@ -856,6 +856,7 @@ test("post route saves a text-only schedule with its date and authenticated owne
     assert.equal(saved.user, id.toString());
     assert.equal(saved.status, "scheduled");
     assert.equal(saved.scheduledfor, fields.scheduledFor);
+    assert.equal(saved.destinations[0].zernioAccountId, "provider-twitter");
     assert.equal(api.create.mock.calls[0].arguments[0].user, id);
     assert.equal(api.upload.mock.callCount(), 0);
 });

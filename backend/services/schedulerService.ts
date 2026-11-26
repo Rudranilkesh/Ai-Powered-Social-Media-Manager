@@ -5,6 +5,7 @@ import { post as Post } from "../models/post.model.js";
 import { connectedAccounts, canonicalPlatform } from "./connectedAccounts.js";
 import { recordActivity } from "./activityService.js";
 import zernio from "../config/Zernio.js";
+import { publishDestinations } from "./destinationPublishing.js";
 
 type StoredPost = InstanceType<typeof Post>;
 
@@ -41,6 +42,11 @@ export const initScheduler = () => {
                 { status: "publishing" },
             ] });
             for (const post of posts) {
+                if (post.destinations?.length) {
+                    try { await publishDestinations(post); }
+                    catch { console.error("Unable to process publishing destinations", post._id.toString()); }
+                    continue;
+                }
                 // Recheck accepted jobs without sending a second publication request.
                 if (post.status === "publishing") {
                     if (!post.providerPostId) {

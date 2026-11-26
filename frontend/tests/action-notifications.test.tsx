@@ -1,8 +1,15 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { Route, Routes } from "react-router-dom";
+import ComposePost from "../src/pages/ComposePost";
 import Scheduler from "../src/pages/Scheduler";
 import AiComposer from "../src/pages/AiComposer";
 import { apiFailure, connectedAccount, createApi, renderWorkspace } from "./helpers/workspace";
+
+const postingPages = <Routes>
+  <Route path="/compose" element={<ComposePost />} />
+  <Route path="/scheduler" element={<Scheduler />} />
+</Routes>;
 
 async function fillSchedule() {
   await screen.findByRole("button", { name: "Twitter / X" });
@@ -29,14 +36,16 @@ it("saves a real API response and shows the saved post in the queue without dupl
       posts.push(post); return post;
     },
   });
-  renderWorkspace(<Scheduler />, api);
+  renderWorkspace(postingPages, api, "/compose");
   const form = await fillSchedule();
   fireEvent.submit(form); fireEvent.submit(form);
   await waitFor(() => expect(requests.filter(request => request.method === "POST")).toHaveLength(1));
   expect(screen.queryByText("Post scheduled and saved.")).toBeNull();
   await act(async () => { finish(); });
   await screen.findByText("Post scheduled and saved.");
-  expect(within(screen.getByRole("list", { name: "Upcoming posts" })).getByText("A new coffee launch")).toBeTruthy();
+  const queued = await screen.findByRole("list", { name: "Upcoming posts" });
+  expect(within(queued).getByText("A new coffee launch")).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: "Content" })).toBeNull();
 });
 
 it("uploads media as multipart data and renders the persisted attachment", async () => {
@@ -51,20 +60,20 @@ it("uploads media as multipart data and renders the persisted attachment", async
       posts.push(post); return post;
     },
   });
-  renderWorkspace(<Scheduler />, api);
+  renderWorkspace(postingPages, api, "/compose");
   const form = await fillSchedule();
   fireEvent.change(screen.getByLabelText("Upload image or video"), { target: { files: [new File(["image"], "coffee.png", { type: "image/png" })] } });
   expect(screen.getByAltText("Preview of coffee.png")).toBeTruthy();
   fireEvent.submit(form);
   await screen.findByText("Post scheduled and saved.");
-  expect(screen.getByAltText("Post attachment").getAttribute("src")).toContain("res.cloudinary.com");
+  expect((await screen.findByAltText("Post attachment")).getAttribute("src")).toContain("res.cloudinary.com");
 });
 
 it("reports a failed API submission without inventing a queued post or leaking details", async () => {
   const { api } = createApi({ "GET /accounts": () => [connectedAccount], "GET /posts": () => [], "POST /posts": () => apiFailure(500, "private database credentials") });
-  renderWorkspace(<Scheduler />, api);
+  renderWorkspace(postingPages, api, "/compose");
   fireEvent.submit(await fillSchedule());
-  await screen.findAllByText("Unable to confirm scheduling. Check your queue before trying again.");
+  await screen.findAllByText("Unable to confirm scheduling. Check Scheduler before trying again.");
   expect(screen.queryByText("Post scheduled and saved.")).toBeNull();
   expect(screen.queryByText("private database credentials")).toBeNull();
   expect(screen.getByRole("button", { name: "Schedule Post" }).hasAttribute("disabled")).toBe(false);
@@ -72,7 +81,7 @@ it("reports a failed API submission without inventing a queued post or leaking d
 
 it("keeps invalid date and missing content checks inline before any API mutation", async () => {
   const { api, requests } = createApi({ "GET /accounts": () => [connectedAccount], "GET /posts": () => [] });
-  renderWorkspace(<Scheduler />, api);
+  renderWorkspace(postingPages, api, "/compose");
   const form = await fillSchedule();
   fireEvent.change(screen.getByLabelText("Select date"), { target: { value: "2000-01-01" } });
   fireEvent.submit(form);
@@ -119,6 +128,46 @@ it("preserves generated text and explains an optional image failure", async () =
   fireEvent.click(screen.getByRole("button", { name: "Generate" }));
   await screen.findByText("Post text saved. The optional image could not be generated or stored.");
   expect(screen.getByText("Text safely saved")).toBeTruthy();
+});
+
+it("shows streaming text and offers the saved caption before the image completes", async () => {
+  const encoder = new TextEncoder();
+  let send!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start(controller) { send = controller; } });
+  const generation = { _id: "streamed-caption", content: "Fresh coffee ☕ for launch day.", tone: "Professional", createdAt: "2026-11-26T04:00:00.000Z" };
+  let recent: typeof generation[] = [];
+  const { api } = createApi({
+    "GET /posts/generations": () => recent,
+    "POST /posts/generate": config => {
+      expect(config.headers.get("Accept")).toBe("application/x-ndjson");
+      expect(config.responseType).toBe("stream");
+      expect(JSON.parse(config.data).generateImage).toBe(true);
+      return stream;
+    },
+  });
+  renderWorkspace(<AiComposer />, api);
+  fireEvent.change(screen.getByLabelText("Your idea"), { target: { value: "Coffee launch" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Include an AI-generated image" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+  const frame = encoder.encode(JSON.stringify({ type: "delta", text: "Fresh coffee ☕" }) + "\n");
+  const insideEmoji = frame.indexOf(0xe2) + 1;
+  send.enqueue(frame.slice(0, insideEmoji));
+  send.enqueue(frame.slice(insideEmoji));
+  const preview = within(await screen.findByRole("region", { name: "Caption preview" }));
+  expect(preview.getByText("Fresh coffee ☕")).toBeTruthy();
+  expect(preview.queryByRole("link", { name: "Save caption as draft" })).toBeNull();
+
+  send.enqueue(encoder.encode(JSON.stringify({ type: "saved", generation }) + "\n"));
+  const draft = await preview.findByRole("link", { name: "Save caption as draft" });
+  expect(draft.getAttribute("href")).toBe("/compose?generation=streamed-caption");
+  expect(preview.getByText("Caption saved. Adding image...")).toBeTruthy();
+  const finished = { ...generation, mediaType: "image", mediaUrl: "https://example.test/coffee.png" };
+  recent = [finished];
+  send.enqueue(encoder.encode(JSON.stringify({ type: "complete", generation: finished }) + "\n"));
+  send.close();
+  await screen.findByText("Post generated and saved.");
+  expect(screen.queryByRole("region", { name: "Caption preview" })).toBeNull();
+  expect(screen.getByText(generation.content)).toBeTruthy();
 });
 
 it("schedules an edited generation through the API and reuses its permanent image URL", async () => {
