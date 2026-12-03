@@ -37,7 +37,7 @@ export default function GenerationScheduleDialog({ generation, onClose, onSchedu
     if (!platforms.length || !platforms.every(platform => available.has(platform))) { setError("Choose at least one connected platform."); return; }
     if (!date || !time || Number.isNaN(scheduledFor.getTime()) || scheduledFor.getTime() <= Date.now()) { setError("Choose a date and time in the future."); return; }
     if (!content.trim() || content.trim().length > limit) { setError(`Provide post content between 1 and ${limit} characters for the selected platforms.`); return; }
-    if (platforms.includes("instagram") && !generation.mediaUrl) { setError("Instagram posts require an image. Choose a generation with an image or upload media in Scheduler."); return; }
+    if (platforms.includes("instagram") && !generation.mediaUrl) { setError("Instagram posts require media. Choose a generation with an image or upload media in Compose Post."); return; }
     submitting.current = true; setError("");
     try {
       const post = await schedule.mutateAsync({

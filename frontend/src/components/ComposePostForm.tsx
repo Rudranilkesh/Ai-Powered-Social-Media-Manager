@@ -119,51 +119,57 @@ export default function ComposePostForm({ onSaved }: { onSaved: (post: Post) => 
     return <section aria-labelledby="compose-post-heading" className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6">
         <h2 id="compose-post-heading" className="mb-6 text-lg font-semibold text-ink">Write your post</h2>
         <form onSubmit={event => { event.preventDefault(); void submit("schedule"); }} className="space-y-5">
-            <fieldset className="min-w-0">
-                <legend className={labelClass}>Platforms</legend>
-                {accounts.isPending ? <DataStatus label="Loading connected accounts..." /> : accounts.isError
-                    ? <DataStatus error={apiErrorMessage(accounts.error)} onRetry={() => { void accounts.refetch(); }} />
-                    : <PlatformSelector accounts={accounts.data ?? []} selected={platforms} disabled={busy} onToggle={id => {
-                        setPlatforms(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-                        setError("");
-                    }} />}
-            </fieldset>
-            <div>
-                <label htmlFor="post-content" className={labelClass}>Content</label>
-                <textarea id="post-content" required rows={5} maxLength={12000} disabled={busy} aria-describedby="post-content-limit"
-                    placeholder="What do you want to share today?" value={content} onChange={event => { setContent(event.target.value); setError(""); }}
-                    className="block w-full resize-y rounded-2xl border border-line bg-canvas px-4 py-4 text-sm leading-relaxed text-ink focus:outline-2 focus:outline-brand disabled:opacity-60" />
-                <p id="post-content-limit" className={`mt-2 text-right text-xs tabular-nums ${content.trim().length > limit ? "text-negative" : "text-ink-muted"}`}>
-                    {content.trim().length}/{limit}{content.trim().length > limit && " · Shorten the caption before scheduling."}
-                </p>
-            </div>
-            <div>
-                <p className={labelClass}>Media (optional)</p>
-                {attachment ? <div className="rounded-xl border border-line bg-canvas">
-                    <div className="flex max-h-72 min-w-0 justify-center p-2">
-                        {attachment.file.type.startsWith("image/")
-                            ? <img src={attachment.preview} alt={`Preview of ${attachment.file.name}`} className="max-h-68 min-w-0 max-w-full object-contain" />
-                            : <video src={attachment.preview} controls aria-label={`Preview of ${attachment.file.name}`} className="max-h-68 min-w-0 max-w-full object-contain" />}
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="min-w-0 space-y-5">
+                    <fieldset className="min-w-0">
+                        <legend className={labelClass}>Platforms</legend>
+                        {accounts.isPending ? <DataStatus label="Loading connected accounts..." /> : accounts.isError
+                            ? <DataStatus error={apiErrorMessage(accounts.error)} onRetry={() => { void accounts.refetch(); }} />
+                            : <PlatformSelector accounts={accounts.data ?? []} selected={platforms} disabled={busy} onToggle={id => {
+                                setPlatforms(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+                                setError("");
+                            }} />}
+                    </fieldset>
+                    <div>
+                        <label htmlFor="post-content" className={labelClass}>Content</label>
+                        <textarea id="post-content" required rows={5} maxLength={12000} disabled={busy} aria-describedby="post-content-limit"
+                            placeholder="What do you want to share today?" value={content} onChange={event => { setContent(event.target.value); setError(""); }}
+                            className="block w-full resize-y rounded-2xl border border-line bg-canvas px-4 py-4 text-sm leading-relaxed text-ink focus:outline-2 focus:outline-brand disabled:opacity-60" />
+                        <p id="post-content-limit" className={`mt-2 text-right text-xs tabular-nums ${content.trim().length > limit ? "text-negative" : "text-ink-muted"}`}>
+                            {content.trim().length}/{limit}{content.trim().length > limit && " · Shorten the caption before scheduling."}
+                        </p>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-line bg-surface px-3 py-2">
-                        <span className="min-w-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{attachment.file.name}</span>
-                        <button type="button" disabled={busy} onClick={() => { setAttachment(null); savedUpload.current = null; setError(""); }}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60"><XIcon aria-hidden="true" className="size-4" />Remove media</button>
+                </div>
+                <div className="@container min-w-0 space-y-5 border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                    <div>
+                        <p className={labelClass}>Media (optional)</p>
+                        {attachment ? <div className="rounded-xl border border-line bg-canvas">
+                            <div className="flex max-h-72 min-w-0 justify-center p-2">
+                                {attachment.file.type.startsWith("image/")
+                                    ? <img src={attachment.preview} alt={`Preview of ${attachment.file.name}`} className="max-h-68 min-w-0 max-w-full object-contain" />
+                                    : <video src={attachment.preview} controls aria-label={`Preview of ${attachment.file.name}`} className="max-h-68 min-w-0 max-w-full object-contain" />}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-line bg-surface px-3 py-2">
+                                <span className="min-w-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{attachment.file.name}</span>
+                                <button type="button" disabled={busy} onClick={() => { setAttachment(null); savedUpload.current = null; setError(""); }}
+                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60"><XIcon aria-hidden="true" className="size-4" />Remove media</button>
+                            </div>
+                        </div> : <label className="flex min-h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-line bg-canvas/30 px-4 py-6 text-center text-sm text-ink-muted hover:bg-surface-soft focus-within:ring-2 focus-within:ring-brand">
+                            <span>Click to upload an image or video</span>
+                            <input type="file" accept="image/*,video/*" aria-label="Upload image or video" disabled={busy} className="sr-only" onChange={event => {
+                                chooseFile(event.target.files?.[0]); event.target.value = "";
+                            }} />
+                        </label>}
+                        {mediaError && <p role="alert" className="mt-2 text-sm text-negative">{mediaError}</p>}
+                        <p className="mt-2 text-xs text-ink-muted">Images and videos up to 10 MB. Instagram requires media.</p>
                     </div>
-                </div> : <label className="flex min-h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-line bg-canvas/30 px-4 py-6 text-center text-sm text-ink-muted hover:bg-surface-soft focus-within:ring-2 focus-within:ring-brand">
-                    <span>Click to upload an image or video</span>
-                    <input type="file" accept="image/*,video/*" aria-label="Upload image or video" disabled={busy} className="sr-only" onChange={event => {
-                        chooseFile(event.target.files?.[0]); event.target.value = "";
-                    }} />
-                </label>}
-                {mediaError && <p role="alert" className="mt-2 text-sm text-negative">{mediaError}</p>}
-                <p className="mt-2 text-xs text-ink-muted">Images and videos up to 10 MB. Instagram requires media.</p>
+                    <div className="grid grid-cols-1 gap-3 @xs:grid-cols-2">
+                        <div><label htmlFor="scheduled-date" className={labelClass}>Date</label><input id="scheduled-date" aria-label="Select date" type="date" required disabled={busy} value={date} onChange={event => { setDate(event.target.value); setError(""); }} className={fieldClass} /></div>
+                        <div><label htmlFor="scheduled-time" className={labelClass}>Time</label><input id="scheduled-time" aria-label="Select time" type="time" required disabled={busy} value={time} onChange={event => { setTime(event.target.value); setError(""); }} className={fieldClass} /></div>
+                    </div>
+                    <p className="text-xs text-ink-muted">Publishing time uses {timezone}.</p>
+                </div>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div><label htmlFor="scheduled-date" className={labelClass}>Date</label><input id="scheduled-date" aria-label="Select date" type="date" required disabled={busy} value={date} onChange={event => { setDate(event.target.value); setError(""); }} className={fieldClass} /></div>
-                <div><label htmlFor="scheduled-time" className={labelClass}>Time</label><input id="scheduled-time" aria-label="Select time" type="time" required disabled={busy} value={time} onChange={event => { setTime(event.target.value); setError(""); }} className={fieldClass} /></div>
-            </div>
-            <p className="text-xs text-ink-muted">Publishing time uses {timezone}.</p>
             {error && <p role="alert" className="text-sm text-negative">{error}</p>}
             <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
                 <button type="button" disabled={busy || (!content.trim() && !attachment)} onClick={() => void submit("save")}

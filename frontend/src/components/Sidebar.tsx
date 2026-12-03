@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUser } from '@clerk/react';
 import { useAuthContext } from '../context/auth-context';
-import { CreditCardIcon, CalendarIcon, FileTextIcon, LayoutDashboardIcon, LogOutIcon, SparklesIcon, UserIcon, XIcon } from 'lucide-react';
+import { BarChart3Icon, CreditCardIcon, CalendarIcon, FileTextIcon, LayoutDashboardIcon, LogOutIcon, SparklesIcon, UserIcon, XIcon } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 
 const navigation = [
@@ -10,6 +10,7 @@ const navigation = [
         { name: 'AI Studio', icon: SparklesIcon, path: '/ai-composer' },
         { name: 'Compose Post', icon: FileTextIcon, path: '/compose' },
         { name: 'Scheduler', icon: CalendarIcon, path: '/scheduler' },
+        { name: 'Post Insights', icon: BarChart3Icon, path: '/insights' },
     ] },
     { label: 'Manage', items: [
         { name: 'Accounts', icon: UserIcon, path: '/accounts' },

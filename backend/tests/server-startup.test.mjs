@@ -53,6 +53,11 @@ test("server imports resolve and all API routers are mounted", async (t) => {
             ["GET", "/api/oauth/twitter/url"], ["GET", "/api/oauth/sync"],
             ["GET", "/api/accounts"], ["POST", "/api/accounts"], ["DELETE", "/api/accounts/000000000000000000000001"],
             ["GET", "/api/posts"], ["GET", "/api/posts/generations"], ["POST", "/api/posts"], ["POST", "/api/posts/generate"],
+            ["GET", "/api/posts/media"], ["POST", "/api/posts/media"], ["POST", "/api/posts/rewrite"],
+            ["GET", "/api/posts/000000000000000000000001/insights"], ["POST", "/api/posts/drafts"],
+            ["PATCH", "/api/posts/drafts/000000000000000000000001"], ["POST", "/api/posts/drafts/000000000000000000000001/schedule"],
+            ["PATCH", "/api/posts/000000000000000000000001/schedule"],
+            ["POST", "/api/posts/000000000000000000000001/destinations/000000000000000000000002/retry"],
             ["GET", "/api/activity"],
         ];
         for (const [method, path] of protectedRoutes) {
@@ -62,6 +67,9 @@ test("server imports resolve and all API routers are mounted", async (t) => {
         }
         const malformed = await fetch(base + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
         assert.equal(malformed.status, 400);
+        assert.equal(malformed.headers.get("X-Content-Type-Options"), "nosniff");
+        assert.equal(malformed.headers.get("X-Frame-Options"), "DENY");
+        assert.match(malformed.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
         await malformed.arrayBuffer();
         assert.equal(connect.mock.callCount(), 1);
         assert.equal(indexes.mock.callCount(), 1);

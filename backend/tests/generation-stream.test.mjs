@@ -12,6 +12,7 @@ import { ActivityLog } from "../models/Activitylog.ts";
 import { Generation } from "../models/Generations.ts";
 
 const user = { _id: new mongoose.Types.ObjectId() };
+process.env.CLOUDINARY_CLOUD_NAME = "test";
 const generationId = new mongoose.Types.ObjectId();
 const localFetch = globalThis.fetch;
 const client = new GoogleGenAI({ apiKey: "offline-key" });
@@ -72,7 +73,7 @@ for (const imageSucceeds of [true, false]) {
             await image.promise;
             return imageSucceeds ? new Response(Uint8Array.from([137, 80, 78, 71]), { headers: { "Content-Type": "image/png" } }) : new Response(null, { status: 429 });
         });
-        const mediaUrl = "https://example.test/coffee.png";
+        const mediaUrl = "https://res.cloudinary.com/test/image/upload/coffee.png";
         const upload = t.mock.method(cloudinary.uploader, "upload", async () => ({ secure_url: mediaUrl }));
 
         const next = await requestGeneration(t, true);

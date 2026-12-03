@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import cron from "node-cron";
 process.env.ZERNIO_API_KEY = "scheduler-test-provider-key";
+process.env.CLOUDINARY_CLOUD_NAME = "test";
 
 async function setupScheduler(t) {
     const { post: Post } = await import("../models/post.model.ts");
@@ -64,6 +65,15 @@ test("missing connected accounts move a post to needs attention without publishi
     assert.deepEqual(s.savedStatuses, ["failed"]);
     assert.match(s.post.publishError, /disconnected/);
     assert.equal(s.activity.mock.calls[0].arguments[0].actionType, "POST_FAILED");
+});
+
+test("the scheduler stops legacy posts with third-party media before contacting the provider", async t => {
+    const s = await setupScheduler(t);
+    s.post.mediaUrl = "https://example.test/coffee.png";
+    await s.tick();
+    assert.equal(s.publish.mock.callCount(), 0);
+    assert.equal(s.post.status, "failed");
+    assert.match(s.post.publishError, /Replace this attachment/);
 });
 test("every selected platform must remain connected at publication time", async t => {
     const s = await setupScheduler(t); s.post.platforms.push("linkedin"); await s.tick();
