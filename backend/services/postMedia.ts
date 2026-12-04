@@ -15,10 +15,19 @@ export function isSecureMediaUrl(value: string): boolean {
     } catch { return false; }
 }
 
+export function isManagedPostMediaUrl(value: string, mediaType: "image" | "video"): boolean {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    if (!cloudName || !isSecureMediaUrl(value)) return false;
+    const url = new URL(value);
+    return url.origin === "https://res.cloudinary.com" && !url.search && !url.hash &&
+        url.pathname.startsWith(`/${cloudName}/${mediaType}/upload/`) &&
+        !/%(?:2f|5c|2e|25)/i.test(url.pathname);
+}
+
 export function mediaOption(prefix: string, source: Source, name: string): MediaOption | null {
-    if (!source.mediaUrl || !isSecureMediaUrl(source.mediaUrl)) return null;
     const mediaType = source.mediaType?.toLowerCase();
     if (mediaType !== "image" && mediaType !== "video") return null;
+    if (!source.mediaUrl || !isManagedPostMediaUrl(source.mediaUrl, mediaType)) return null;
     return { id: `${prefix}:${source._id}`, name, mediaUrl: source.mediaUrl, mediaType, createdAt: source.createdAt };
 }
 
@@ -57,11 +66,23 @@ export async function findOwnedMedia(user: Types.ObjectId, reference: string): P
     return source ? mediaOption("post", source, "Post attachment") : null;
 }
 
+export async function ownsPostMediaUrl(user: Types.ObjectId, mediaUrl: string, mediaType: "image" | "video"): Promise<boolean> {
+    if (!isManagedPostMediaUrl(mediaUrl, mediaType)) return false;
+    if (mediaType === "image" && await Generation.exists({ user, mediaUrl, mediaType })) return true;
+    return Boolean(await MediaAsset.exists({ user, mediaUrl, mediaType }));
+}
+
 export async function uploadPostMedia(buffer: Buffer): Promise<Pick<MediaOption, "mediaUrl" | "mediaType">> {
     const result = await new Promise<UploadApiResponse>((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream({ resource_type: "auto", folder: "SocialSyncAI" }, (error, uploaded) => {
+        const stream = cloudinary.uploader.upload_stream({
+            resource_type: "auto",
+            folder: "SocialSyncAI",
+            allowed_formats: ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif", "mp4", "mov", "webm", "m4v", "avi", "mkv", "mpeg"],
+            timeout: 60_000,
+        }, (error, uploaded) => {
             if (error) reject(error);
-            else if (!uploaded?.secure_url || !isSecureMediaUrl(uploaded.secure_url) || !["image", "video"].includes(uploaded.resource_type)) {
+            else if (!uploaded?.secure_url || (uploaded.resource_type !== "image" && uploaded.resource_type !== "video") ||
+                !isManagedPostMediaUrl(uploaded.secure_url, uploaded.resource_type)) {
                 reject(new Error("Cloudinary returned no valid image or video URL"));
             } else resolve(uploaded);
         });

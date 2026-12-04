@@ -1,20 +1,38 @@
 import { Response } from "express";
-import { AccountsListResponse, ProfilesListResponse } from "@zernio/node";
+import { isObjectIdOrHexString } from "mongoose";
+import type { AccountsListResponse, ProfilesListResponse } from "@zernio/node";
 import zernio from "../config/Zernio.js";
 import { User, UserDocument } from "../models/User.js";
 import { Account } from "../models/Accounts.js";
 import { recordActivity } from "../services/activityService.js";
 import { AuthRequest } from "../middlewares/auth.middlewares.js";
+import { canonicalPlatform } from "../services/connectedAccounts.js";
+import type { StoredPlatform } from "../services/connectedAccounts.js";
 
 const supportedPlatforms = ["twitter", "linkedin", "facebook", "instagram"] as const;
+
+async function findOwnedZernioProfile(externalId: string) {
+    const { data } = await zernio.profiles.listProfiles({ query: { externalId }, throwOnError: true });
+    const profiles: ProfilesListResponse | undefined = data;
+    return profiles?.profiles?.find(item => item.externalId === externalId);
+}
+
+function isProfileNotFound(error: unknown) {
+    return error instanceof Error && "statusCode" in error && error.statusCode === 404;
+}
+
+function profileUnavailable(res: Response) {
+    res.status(409).json({
+        code: "ZERNIO_PROFILE_UNAVAILABLE",
+        message: "Zernio cannot access this workspace's profile. Check that the backend API key belongs to the Zernio team with your connected accounts.",
+    });
+}
 
 // Reuse only this user's profile. Never adopt another user's first profile.
 const getOrCreateZernioProfile = async (user: UserDocument): Promise<string> => {
     if (user.zernioProfileId) return user.zernioProfileId;
     const externalId = user._id.toString();
-    const listed = await zernio.profiles.listProfiles({ query: { externalId }, throwOnError: true });
-    const profiles: ProfilesListResponse | undefined = listed.data;
-    let profile = profiles?.profiles?.find((item) => item.externalId === externalId);
+    let profile = await findOwnedZernioProfile(externalId);
     if (!profile) {
         const created = await zernio.profiles.createProfile({
             body: { name: `${user.name || user.email}'s workspace`, externalId },
@@ -39,18 +57,58 @@ export const generateAuthUrl = async (req: AuthRequest, res: Response): Promise<
         res.status(400).json({ message: "Unsupported platform" });
         return;
     }
+    const accountId = req.query?.accountId;
+    if (accountId !== undefined && (typeof accountId !== "string" || !isObjectIdOrHexString(accountId))) {
+        res.status(400).json({ message: "Choose a valid social account." });
+        return;
+    }
     try {
+        let reconnectAccountId: string | undefined;
+        if (typeof accountId === "string") {
+            const account = await Account.findOne({ _id: accountId, user: req.user._id }).select("platform zernioAccountId").lean();
+            if (!account?.zernioAccountId || canonicalPlatform(account.platform as StoredPlatform) !== platform || !req.user.zernioProfileId) {
+                res.status(404).json({ message: "This social account could not be found in your workspace." });
+                return;
+            }
+            reconnectAccountId = account.zernioAccountId;
+        }
         const redirectUrl = new URL("/accounts", process.env.FRONTEND_URL || "http://localhost:5173");
         redirectUrl.searchParams.set("connection", "complete");
+        redirectUrl.searchParams.set("connectPlatform", platform);
         if (!["http:", "https:"].includes(redirectUrl.protocol)) throw new Error("Invalid FRONTEND_URL");
         const profileId = await getOrCreateZernioProfile(req.user);
-        const result = await zernio.connect.getConnectUrl({
-            path: { platform },
-            query: { profileId, redirect_url: redirectUrl.toString() },
-            throwOnError: true,
-        });
+        const requestUrl = async (id: string) => {
+            try {
+                return await zernio.connect.getConnectUrl({
+                    path: { platform },
+                    query: {
+                        profileId: id,
+                        redirect_url: redirectUrl.toString(),
+                        ...(reconnectAccountId ? { reconnectAccountId } : {}),
+                        ...(platform === "instagram" ? { forceReauth: true } : {}),
+                    },
+                    throwOnError: true,
+                });
+            } catch (error) {
+                if (isProfileNotFound(error)) return null;
+                throw error;
+            }
+        };
+        let result = await requestUrl(profileId);
+        let recoveredId: string | undefined;
+        if (!result && req.user.zernioProfileId && !reconnectAccountId) {
+            const owned = await findOwnedZernioProfile(String(req.user._id)).catch(() => undefined);
+            if (owned?._id && owned._id !== profileId) {
+                result = await requestUrl(owned._id);
+                recoveredId = owned._id;
+            }
+        }
+        if (!result) { profileUnavailable(res); return; }
         if (!result.data?.authUrl) throw new Error("Zernio returned no authorization URL");
         if (new URL(result.data.authUrl).protocol !== "https:") throw new Error("Invalid authorization URL");
+        if (recoveredId) {
+            await User.updateOne({ _id: req.user._id, zernioProfileId: profileId }, { $set: { zernioProfileId: recoveredId } });
+        }
         res.json({ url: result.data.authUrl });
     } catch {
         res.status(502).json({ message: "Unable to connect the social account. Please try again." });
@@ -119,7 +177,8 @@ export const syncAccounts = async (req: AuthRequest, res: Response): Promise<voi
         // Reconcile only after every provider page was fetched successfully.
         await Account.updateMany({ user: req.user._id, zernioAccountId: { $type: "string", $nin: seenIds } }, { $set: { status: "disconnected" } });
         res.json(syncedAccounts);
-    } catch {
+    } catch (error) {
+        if (isProfileNotFound(error)) { profileUnavailable(res); return; }
         res.status(502).json({ message: "Unable to sync social accounts. Please try again." });
     }
 };

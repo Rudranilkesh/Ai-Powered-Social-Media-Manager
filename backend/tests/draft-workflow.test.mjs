@@ -5,6 +5,7 @@ import { Writable } from "node:stream";
 import { post as Post } from "../models/post.model.ts";
 
 const user = { _id: new mongoose.Types.ObjectId() };
+process.env.CLOUDINARY_CLOUD_NAME = "test";
 const id = new mongoose.Types.ObjectId().toString();
 const response = () => ({
     statusCode: 200,
@@ -111,7 +112,7 @@ test("a foreign saved media reference is rejected before modifying the draft", a
 test("a generated image seeds an owned draft without copying bytes or scheduling it", async t => {
     const { createDraft } = await import("../controllers/draft.controller.ts");
     const { Generation } = await import("../models/Generations.ts");
-    const mediaUrl = "https://example.test/generated.png";
+    const mediaUrl = "https://res.cloudinary.com/test/image/upload/generated.png";
     t.mock.method(Generation, "findOne", async filter => {
         assert.deepEqual(filter, { user: user._id, _id: id });
         return { _id: id, content: "Generated text", mediaType: "image", mediaUrl };
@@ -133,7 +134,7 @@ test("a generated image seeds an owned draft without copying bytes or scheduling
 test("creates a manual draft with content, a publishing time and owned uploaded media", async t => {
     const { createDraft } = await import("../controllers/draft.controller.ts");
     const { MediaAsset } = await import("../models/MediaAsset.ts");
-    const mediaUrl = "https://example.test/manual.png";
+    const mediaUrl = "https://res.cloudinary.com/test/image/upload/manual.png";
     const mediaId = "asset:" + id;
     const scheduledFor = "2099-05-01T10:00:00.000Z";
     const targets = [{ accountId: new mongoose.Types.ObjectId().toString() }];
@@ -177,7 +178,7 @@ test("an uploaded image is saved to the owner's reusable library", async t => {
     const { cloudinary } = await import("../config/cloudinary.ts");
     const { MediaAsset } = await import("../models/MediaAsset.ts");
     const { Generation } = await import("../models/Generations.ts");
-    const mediaUrl = "https://example.test/upload.png";
+    const mediaUrl = "https://res.cloudinary.com/test/image/upload/upload.png";
     const buffer = Buffer.from([137, 80, 78, 71]);
     const upload = t.mock.method(cloudinary.uploader, "upload_stream", (_options, done) => new Writable({
         write(chunk, _encoding, next) { assert.deepEqual(chunk, buffer); next(); },
