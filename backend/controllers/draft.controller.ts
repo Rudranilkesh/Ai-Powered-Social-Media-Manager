@@ -4,7 +4,7 @@ import type { AuthRequest } from "../middlewares/auth.middlewares.js";
 import { Generation } from "../models/Generations.js";
 import { Account } from "../models/Accounts.js";
 import { post as Post } from "../models/post.model.js";
-import { findOwnedMedia, mediaOption } from "../services/postMedia.js";
+import { findOwnedMedia, isManagedPostMediaUrl, mediaOption } from "../services/postMedia.js";
 import { canonicalPlatform, contentLimits } from "../services/connectedAccounts.js";
 
 import { recordActivity } from "../services/activityService.js";
@@ -115,6 +115,9 @@ export async function scheduleDraft(req: AuthRequest, res: Response): Promise<vo
         }
         if (!draft.content.trim() || !draft.draftTargets.length) {
             res.status(400).json({ message: "Write a main caption and select at least one connected account." }); return;
+        }
+        if (draft.mediaUrl && !isManagedPostMediaUrl(draft.mediaUrl, draft.mediaType ?? "image")) {
+            res.status(400).json({ message: "Replace this attachment with media from your library before scheduling." }); return;
         }
         const accounts = await Account.find({
             user: req.user._id, _id: { $in: draft.draftTargets.map(target => target.accountId) }, status: "connected",

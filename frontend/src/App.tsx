@@ -7,6 +7,7 @@ import Accountss from "./pages/Accountss";
 import Dashboard from "./pages/Dashboard";
 import AiComposer from "./pages/AiComposer";
 import Scheduler from "./pages/Scheduler";
+import PostInsights from "./pages/PostInsights";
 import ComposePost from "./pages/ComposePost";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppToaster from "./components/AppToaster";
@@ -30,6 +31,7 @@ export default function App() {
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/accounts" element={<Accountss />} />
                         <Route path="/scheduler" element={<Scheduler />} />
+                        <Route path="/insights" element={<PostInsights />} />
                         <Route path="/compose" element={<ComposePost />} />
                         <Route path="/drafts" element={<RedirectDrafts />} />
                         <Route path="/ai-composer" element={<AiComposer />} />

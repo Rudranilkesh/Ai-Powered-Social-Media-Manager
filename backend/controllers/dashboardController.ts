@@ -11,7 +11,7 @@ export const getDashboard = async (req: AuthRequest, res: Response): Promise<voi
         const owner = { user: req.user._id };
         const [scheduled, published, failed, drafts, connectedAccounts, generations, activities] = await Promise.all([
             Post.countDocuments({ ...owner, status: { $in: ["scheduled", "publishing"] } }),
-            Post.countDocuments({ ...owner, status: "published" }),
+            Post.countDocuments({ ...owner, $or: [{ status: "published" }, { "destinations.status": "published" }] }),
             Post.countDocuments({ ...owner, status: "failed" }),
             Post.countDocuments({ ...owner, status: "draft" }),
             Account.countDocuments({ ...owner, status: "connected", zernioAccountId: { $type: "string", $ne: "" } }),

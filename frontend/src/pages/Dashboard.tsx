@@ -27,7 +27,7 @@ export default function Dashboard() {
   ] : [];
   const cards = [
     { label: "Upcoming Posts", value: stats.scheduled, icon: ClockIcon, path: "/scheduler", description: "Posts waiting to publish" },
-    { label: "Published Posts", value: stats.published, icon: CheckCircleIcon, path: "/scheduler", description: "Confirmed publications" },
+    { label: "Published Posts", value: stats.published, icon: CheckCircleIcon, path: "/insights", description: "Published to at least one account" },
     { label: "Connected Accounts", value: stats.connectedAccounts, icon: Share2Icon, path: "/accounts", description: "Connected social profiles" },
     { label: "AI Generations", value: stats.generations, icon: SparklesIcon, path: "/ai-composer", description: "Content saved to your workspace" },
   ];
@@ -37,10 +37,13 @@ export default function Dashboard() {
         <h2 id="dashboard-heading" className="text-2xl font-semibold text-ink">Welcome back{user?.name ? `, ${user.name}` : ""}!</h2>
         <p className="mt-2 text-sm text-ink-muted">Here is your social media activity, saved in your workspace.</p>
       </div>
+      <div className="flex flex-wrap gap-2">
+      <Link to="/insights" className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-brand focus-visible:outline-2">View post insights</Link>
       <button type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }} className="flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-ink-muted hover:text-brand disabled:opacity-60">
         <RefreshCwIcon aria-hidden="true" className={`size-4 ${query.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} />
         {query.isFetching ? "Refreshing..." : "Refresh"}
       </button>
+      </div>
     </div>
     {query.isError && <DataStatus error={apiErrorMessage(query.error, "Unable to refresh. Showing the last loaded dashboard.")} onRetry={() => { void query.refetch(); }} />}
     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

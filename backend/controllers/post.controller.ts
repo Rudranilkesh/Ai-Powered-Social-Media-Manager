@@ -3,11 +3,11 @@ import { AuthRequest } from "../middlewares/auth.middlewares.js";
 import type { Types } from "mongoose";
 import { Generation } from "../models/Generations.js";
 import { post as Post } from "../models/post.model.js";
-import { uploadPostMedia } from "../services/postMedia.js";
+import { ownsPostMediaUrl, uploadPostMedia } from "../services/postMedia.js";
 import { canonicalPlatform, connectedAccounts, contentLimits } from "../services/connectedAccounts.js";
 import type { StoredPlatform } from "../services/connectedAccounts.js";
 import { recordActivity } from "../services/activityService.js";
-import { CaptionUnavailableError, GENERATION_STREAM_TYPE, IMAGE_WARNING, generateCaptionText, generatePostImage, streamCaption } from "../services/postGeneration.js";
+import { CAPTION_INSTRUCTION, CaptionUnavailableError, GENERATION_STREAM_TYPE, IMAGE_WARNING, MAX_CAPTION_LENGTH, generateCaptionText, generatePostImage, streamCaption } from "../services/postGeneration.js";
 
 async function sendGenerationStream(res: Response, user: Types.ObjectId, prompt: string, tone: string, generateImage: boolean) {
     const disconnect = new AbortController();
@@ -36,8 +36,7 @@ async function sendGenerationStream(res: Response, user: Types.ObjectId, prompt:
         let result = saved;
         let imageWarning = "";
         if (generateImage && !disconnect.signal.aborted) {
-            const imageBrief = `Create a visual for a social media post. Illustrate this topic without overlay text: ${Array.from(prompt).slice(0, 600).join("")}`;
-            const mediaUrl = await generatePostImage(imageBrief);
+            const mediaUrl = await generatePostImage(prompt);
             if (mediaUrl) {
                 try {
                     generation.mediaUrl = mediaUrl;
@@ -77,30 +76,24 @@ export const generatePost = async (req: AuthRequest, res: Response): Promise<voi
         return;
     }
     try {
-        // Gemini handles text only. Pollinations handles the optional image below.
-        const rawText = await generateCaptionText(`Generate a social media post based on this prompt: "${prompt.trim()}".
-            Tone: ${tone.trim()}.
-            Include relevant hashtags.
-            Format the response as JSON with "content" and "imagePrompt" fields.
-            The "imagePrompt" should be a highly descriptive prompt for an image generator that complements the post.`);
+        const rawText = await generateCaptionText(JSON.stringify({ tone: tone.trim(), brief: prompt.trim() }), CAPTION_INSTRUCTION);
         let content = rawText;
-        let imagePrompt = prompt.trim();
+        // Normalize older model responses that contain a caption in a JSON envelope.
         try {
             const jsonMatch = rawText.match(/\{[\s\S]*\}/);
             if (jsonMatch) {
                 const data = JSON.parse(jsonMatch[0]);
                 content = typeof data?.content === "string" ? data.content.trim() : "";
-                if (typeof data?.imagePrompt === "string" && data.imagePrompt.trim()) imagePrompt = data.imagePrompt.trim();
             }
         } catch {
             content = rawText;
         }
-        if (!content) {
-            res.status(502).json({ message: "No text was generated. Please try again." });
+        if (!content || content.length > MAX_CAPTION_LENGTH) {
+            res.status(502).json({ message: "The AI did not return a usable caption. Try again." });
             return;
         }
 
-        const mediaUrl = generateImage ? await generatePostImage(imagePrompt) : "";
+        const mediaUrl = generateImage ? await generatePostImage(prompt.trim()) : "";
         const imageWarning = generateImage && !mediaUrl ? IMAGE_WARNING : "";
         // Save the generation with the permanent Cloudinary URL, when available.
         const generation = await Generation.create({
@@ -207,14 +200,9 @@ export const schedulePost = async (req: AuthRequest, res: Response): Promise<voi
                 res.status(400).json({ message: "Provide a valid media URL and image or video media type" });
                 return;
             }
-            if (mediaUrl) {
-                try {
-                    const url = new URL(mediaUrl);
-                    if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid media URL");
-                } catch {
-                    res.status(400).json({ message: "Media URL must be a valid HTTPS URL" });
-                    return;
-                }
+            if (mediaUrl && mediaType && !await ownsPostMediaUrl(req.user._id, mediaUrl, mediaType)) {
+                res.status(400).json({ message: "Use an attachment from your media library or upload a new file." });
+                return;
             }
         }
 

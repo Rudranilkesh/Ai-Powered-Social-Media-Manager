@@ -26,6 +26,14 @@ await connectDB();
 await User.createIndexes();
 
 // Middleware
+app.use((_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+});
 app.use(cors({
     origin(origin, callback) {
         if (!origin || origin === frontendOrigin) callback(null, true);
@@ -36,14 +44,9 @@ app.use(cors({
     credentials: false,
 }));
 app.use(express.json({ limit: "100kb" }));
-app.use("/api", (_req, res, next) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    next();
-});
 
 app.get('/', (_req: Request, res: Response) => {
-    res.send('Server is Live!');
+    res.type("text").send("Server is Live!");
 });
 
 app.use("/api/auth", authRouter);

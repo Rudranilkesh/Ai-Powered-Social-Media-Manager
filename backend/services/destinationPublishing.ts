@@ -4,7 +4,7 @@ import { Account } from "../models/Accounts.js";
 import { post as Post } from "../models/post.model.js";
 import zernio from "../config/Zernio.js";
 import { recordActivity } from "./activityService.js";
-import { isSecureMediaUrl } from "./postMedia.js";
+import { isManagedPostMediaUrl, isSecureMediaUrl } from "./postMedia.js";
 
 type StoredPost = InstanceType<typeof Post>;
 type Destination = StoredPost["destinations"][number];
@@ -61,7 +61,9 @@ async function submitDestination(post: StoredPost, target: Destination, now: Dat
     let outcome: Outcome;
     try {
         const connected = await Account.exists({ _id: active.accountId, user: claimed.user, status: "connected", zernioAccountId: active.zernioAccountId });
-        if (!connected) {
+        if (claimed.mediaUrl && !isManagedPostMediaUrl(claimed.mediaUrl, claimed.mediaType ?? "image")) {
+            outcome = { status: "failed", providerPostId: active.providerPostId, error: "Replace this attachment with media from your library before publishing." };
+        } else if (!connected) {
             outcome = { status: "failed", providerPostId: active.providerPostId, error: "Reconnect this social account before retrying." };
         } else if (active.providerPostId) {
             const response = await zernio.posts.retryPost({ path: { postId: active.providerPostId }, signal: AbortSignal.timeout(60000), throwOnError: true });

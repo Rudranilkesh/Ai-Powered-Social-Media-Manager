@@ -6,6 +6,7 @@ import { connectedAccounts, canonicalPlatform } from "./connectedAccounts.js";
 import { recordActivity } from "./activityService.js";
 import zernio from "../config/Zernio.js";
 import { publishDestinations } from "./destinationPublishing.js";
+import { isManagedPostMediaUrl } from "./postMedia.js";
 
 type StoredPost = InstanceType<typeof Post>;
 
@@ -71,6 +72,13 @@ export const initScheduler = () => {
                     continue;
                 }
                 try {
+                    if (post.mediaUrl && !isManagedPostMediaUrl(post.mediaUrl, post.mediaType ?? "image")) {
+                        post.status = "failed";
+                        post.publishError = "Replace this attachment with media from your library before publishing.";
+                        await post.save();
+                        await recordActivity(post.user, "POST_FAILED", post.publishError, post._id);
+                        continue;
+                    }
                     const accounts = await connectedAccounts(post.user, post.platforms);
                     const platforms = [...new Set(post.platforms.map(canonicalPlatform))];
                     const available = new Set(accounts.map(account => canonicalPlatform(account.platform)));
