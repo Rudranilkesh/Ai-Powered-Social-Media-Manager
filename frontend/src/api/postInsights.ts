@@ -3,10 +3,27 @@ import { useAuthContext } from "../context/auth-context";
 import { canonicalPlatform } from "./types";
 import type { Post } from "./types";
 
-export const metrics = [
-    ["views", "Views"], ["likes", "Likes"], ["impressions", "Impressions"],
-    ["reach", "Reach"], ["comments", "Comments"], ["shares", "Shares"],
-] as const;
+type Metric = "views" | "likes" | "impressions" | "reach" | "comments" | "shares" | "reposts";
+type MetricTile = readonly [key: Metric, label: string];
+
+export const platformMetrics: Record<string, readonly MetricTile[]> = {
+    linkedin: [
+        ["impressions", "Impressions"], ["reach", "Reach"], ["likes", "Reactions"],
+        ["comments", "Comments"], ["shares", "Reposts"],
+    ],
+    instagram: [
+        ["views", "Views"], ["reach", "Reach"], ["likes", "Likes"],
+        ["comments", "Comments"], ["shares", "Shares"], ["reposts", "Reposts"],
+    ],
+    facebook: [
+        ["views", "Views"], ["reach", "Reach"], ["likes", "Reactions"],
+        ["comments", "Comments"], ["shares", "Shares"],
+    ],
+    twitter: [
+        ["impressions", "Impressions"], ["likes", "Likes"],
+        ["comments", "Replies"], ["reposts", "Reposts"], ["shares", "Shares"],
+    ],
+};
 
 export interface InsightRow {
     id: string;
@@ -15,7 +32,7 @@ export interface InsightRow {
     url?: string;
     status: "synced" | "pending" | "unavailable" | "disconnected" | "access_required" | "rate_limited" | "error"
         | "publish_failed" | "not_published";
-    metrics?: Partial<Record<typeof metrics[number][0], number>>;
+    metrics?: Partial<Record<Metric, number>>;
     updatedAt?: string;
 }
 

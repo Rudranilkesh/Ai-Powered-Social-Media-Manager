@@ -62,7 +62,8 @@ test("persists separate published destination metrics and serves them from the o
             { platform, accountId: "other-account", syncStatus: "synced", analytics: { likes: 99 } },
             { platform, accountId: target.zernioAccountId, syncStatus: "synced",
                 platformPostUrl: platform === "instagram" ? "https://www.instagram.com/p/test/" : "https://spoof.linkedin.com.example.test/post",
-                analytics: { likes: platform === "instagram" ? 0 : 3, impressions: null, views: instagramViews } },
+                analytics: { likes: platform === "instagram" ? 0 : 3, impressions: null, views: instagramViews,
+                    ...(platform === "instagram" ? { shares: 4, reposts: 2 } : {}) } },
         ] });
     });
     let saved;
@@ -84,7 +85,7 @@ test("persists separate published destination metrics and serves them from the o
     assert.deepEqual(second.body, first.body);
     assert.ok(Number.isFinite(Date.parse(first.body.checkedAt)));
     assert.equal(first.headers["Cache-Control"], "private, no-store");
-    assert.deepEqual(first.body.rows.map(row => row.metrics), [{ likes: 0, views: 15 }, { likes: 3 }, undefined, undefined]);
+    assert.deepEqual(first.body.rows.map(row => row.metrics), [{ likes: 0, views: 15, shares: 4, reposts: 2 }, { likes: 3 }, undefined, undefined]);
     assert.equal(first.body.rows[0].url, "https://www.instagram.com/p/test/");
     assert.equal(first.body.rows[1].url, undefined);
     assert.equal(first.body.rows[2].status, "disconnected");
@@ -95,6 +96,7 @@ test("persists separate published destination metrics and serves them from the o
     const cached = response();
     await getPostInsights(req, cached);
     assert.equal(cached.body.rows[0].metrics.likes, 0);
+    assert.equal(cached.body.rows[0].metrics.reposts, 2);
     assert.equal(cached.body.rows[3].status, "publish_failed");
     assert.equal(provider.mock.callCount(), 2);
 

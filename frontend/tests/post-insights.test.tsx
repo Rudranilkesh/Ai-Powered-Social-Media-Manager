@@ -14,10 +14,12 @@ const posts = [
 
 test("opens a published post from Scheduler and separates provider metrics from missing values", async () => {
     const { api, requests } = createApi({
-        "GET /posts": () => posts,
+        "GET /posts": () => [{ ...posts[0], platforms: ["instagram", "linkedin", "facebook", "twitter"] }, ...posts.slice(1)],
         "GET /posts/shared/insights": () => ({ postId: "shared", rows: [
-            { id: "ig", platform: "instagram", handle: "workshop", status: "synced", metrics: { views: 100, likes: 0 }, url: "https://instagram.com/p/demo" },
-            { id: "li", platform: "linkedin", status: "synced", metrics: { impressions: 52 } },
+            { id: "ig", platform: "instagram", handle: "workshop", status: "synced", metrics: { views: 100, impressions: 99, likes: 0, shares: 2, reposts: 3 }, url: "https://instagram.com/p/demo" },
+            { id: "li", platform: "linkedin", status: "synced", metrics: { impressions: 52, shares: 7 } },
+            { id: "fb", platform: "facebook", status: "synced", metrics: { likes: 8, shares: 4 } },
+            { id: "x", platform: "twitter", status: "synced", metrics: { impressions: 60, comments: 9, shares: 6 } },
         ] }),
     });
     renderWorkspace(<Routes><Route path="/scheduler" element={<Scheduler />} /><Route path="/insights" element={<PostInsights />} /></Routes>, api, "/scheduler");
@@ -25,11 +27,23 @@ test("opens a published post from Scheduler and separates provider metrics from 
     fireEvent.click(within(queue).getAllByRole("link", { name: "View post insights" })[0]);
     const instagram = within(await screen.findByRole("region", { name: "Instagram" }));
     const linkedin = within(screen.getByRole("region", { name: "LinkedIn" }));
+    const facebook = within(screen.getByRole("region", { name: "Facebook" }));
+    const twitter = within(screen.getByRole("region", { name: "Twitter / X" }));
     expect(instagram.getByText("100")).toBeTruthy();
     expect(instagram.getByText("0")).toBeTruthy();
     expect(instagram.getByRole("link", { name: "View on Instagram" }).getAttribute("href")).toBe("https://instagram.com/p/demo");
     expect(linkedin.getByText("52")).toBeTruthy();
-    expect(linkedin.getAllByText("Unavailable").length).toBe(5);
+    expect(instagram.queryByText("Impressions")).toBeNull();
+    expect(instagram.getByText("Shares").nextElementSibling?.textContent).toBe("2");
+    expect(instagram.getByText("Reposts").nextElementSibling?.textContent).toBe("3");
+    expect(linkedin.queryByText("Views")).toBeNull();
+    expect(linkedin.getByText("Reposts").nextElementSibling?.textContent).toBe("7");
+    expect(linkedin.getAllByText("Unavailable").length).toBe(3);
+    expect(facebook.getByText("Reactions").nextElementSibling?.textContent).toBe("8");
+    expect(facebook.getByText("Shares").nextElementSibling?.textContent).toBe("4");
+    expect(twitter.getByText("Replies").nextElementSibling?.textContent).toBe("9");
+    expect(twitter.getByText("Reposts").nextElementSibling?.textContent).toBe("Unavailable");
+    expect(twitter.getByText("Shares").nextElementSibling?.textContent).toBe("6");
     expect(screen.queryByText("Upcoming only")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Filter by platform/ }));
     fireEvent.click(screen.getByRole("option", { name: "Instagram" }));
@@ -124,7 +138,7 @@ test("shows sync and publishing failure alongside the metric labels on a partial
     expect(instagram.getByText("Publishing failed")).toBeTruthy();
     expect(instagram.getByRole("link", { name: "Check publishing in Scheduler" }).getAttribute("href")).toBe("/scheduler");
     expect(linkedin.getByText("Sync pending")).toBeTruthy();
-    expect(linkedin.getByText("Likes")).toBeTruthy();
+    expect(linkedin.getByText("Reactions")).toBeTruthy();
     expect(linkedin.getByText("Impressions")).toBeTruthy();
     expect(linkedin.queryByText("0")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Filter by platform/ }));
