@@ -4,6 +4,10 @@ SocialSync AI is a full-stack workspace for creating captions, connecting social
 
 Start with the [current documentation index](docs/README.md). The [technical guide](docs/PROJECT_TECHNICAL_GUIDE.md) describes the implemented routes, data model, and provider boundaries.
 
+## Deploy to Render
+
+Follow the [Render deployment guide](docs/RENDER_DEPLOYMENT.md) to configure the API, frontend, MongoDB and Clerk production instance.
+
 ## Run locally
 
 1. Install dependencies in both `backend` and `frontend` with `npm install`.
