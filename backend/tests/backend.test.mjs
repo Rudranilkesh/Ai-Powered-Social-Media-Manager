@@ -123,13 +123,14 @@ test("OAuth uses the user's saved profile and a configured callback, never the O
     const { default: zernio } = await import("../config/Zernio.ts");
     const listed = t.mock.method(zernio.profiles, "listProfiles", async () => ({ data: { profiles: [{ _id: "someone-elses-profile" }] } }));
     t.mock.method(zernio.connect, "getConnectUrl", async (options) => {
-        assert.deepEqual(options.path, { platform: "twitter" });
+        assert.deepEqual(options.path, { platform: "instagram" });
         assert.equal(options.query.profileId, "profile-a");
-        assert.equal(options.query.redirect_url, "http://localhost:5173/accounts?connection=complete");
+        assert.equal(options.query.redirect_url, "http://localhost:5173/accounts?connection=complete&connectPlatform=instagram");
+        assert.equal(options.query.forceReauth, true);
         return { data: { authUrl: "https://example.com/oauth" } };
     });
     const res = response();
-    await generateAuthUrl({ user, params: { platform: "twitter" }, headers: { origin: "https://untrusted.example" } }, res);
+    await generateAuthUrl({ user, params: { platform: "instagram" }, headers: { origin: "https://untrusted.example" } }, res);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { url: "https://example.com/oauth" });
     assert.equal(listed.mock.callCount(), 0);
@@ -153,6 +154,34 @@ test("OAuth creates and stores a separate profile instead of adopting the first 
     await generateAuthUrl({ user: { ...user, zernioProfileId: undefined }, params: { platform: "twitter" }, headers: {} }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(update.mock.callCount(), 1);
+});
+
+test("OAuth reconnect refreshes only the specified account owned by this workspace", async t => {
+    const { generateAuthUrl } = await import("../controllers/socialAuth.controller.ts");
+    const { default: zernio } = await import("../config/Zernio.ts");
+    const { Account } = await import("../models/Accounts.ts");
+    const accountId = "507f1f77bcf86cd799439011";
+    let account = { platform: "instagram", zernioAccountId: "remote-instagram" };
+    t.mock.method(Account, "findOne", filter => {
+        assert.deepEqual(filter, { _id: accountId, user: user._id });
+        return { select: () => ({ lean: async () => account }) };
+    });
+    const connect = t.mock.method(zernio.connect, "getConnectUrl", async options => {
+        assert.equal(options.path.platform, "instagram");
+        assert.equal(options.query.profileId, user.zernioProfileId);
+        assert.equal(options.query.reconnectAccountId, "remote-instagram");
+        assert.equal(options.query.forceReauth, true);
+        return { data: { authUrl: "https://example.com/oauth" } };
+    });
+    const req = { user, params: { platform: "instagram" }, query: { accountId } };
+    const connected = response();
+    await generateAuthUrl(req, connected);
+    assert.equal(connected.statusCode, 200);
+    account = null;
+    const foreign = response();
+    await generateAuthUrl(req, foreign);
+    assert.equal(foreign.statusCode, 404);
+    assert.equal(connect.mock.callCount(), 1);
 });
 
 test("unsupported OAuth platforms are rejected before creating profiles", async () => {
@@ -530,6 +559,7 @@ async function mockGenerationCreate(t) {
 }
 
 async function mockCloudinaryUpload(t, implementation = async () => ({ secure_url: persistedImageUrl })) {
+    setGenerationEnv(t, "CLOUDINARY_CLOUD_NAME", new URL(persistedImageUrl).pathname.split("/")[1]);
     const { cloudinary } = await import("../config/cloudinary.ts");
     return t.mock.method(cloudinary.uploader, "upload", implementation);
 }
@@ -619,8 +649,10 @@ test("text-only generation saves Gemini output without calling Pollinations", as
     assert.equal(res.body.content, "Fresh coffee #coffee");
     assert.equal(res.body.mediaUrl, "");
     assert.equal(create.mock.calls[0].arguments[0].user, id);
-    assert.equal(text.mock.calls[0].arguments[0].model, "gemini-4-hydrogen");
-    assert.ok(text.mock.calls[0].arguments[0].input.includes("Coffee launch"));
+    assert.equal(text.mock.calls[0].arguments[0].model, "gemini-3.5-flash-lite");
+    assert.deepEqual(JSON.parse(text.mock.calls[0].arguments[0].input), { brief: "Coffee launch", tone: "Professional" });
+    assert.match(text.mock.calls[0].arguments[0].system_instruction, /source material/);
+    assert.equal(text.mock.calls[0].arguments[0].tools, undefined);
     assert.equal(image.mock.callCount(), 0);
     assert.equal(upload.mock.callCount(), 0);
 });
@@ -637,7 +669,7 @@ test("generation persists the Pollinations image in Cloudinary before saving its
         return { secure_url: persistedImageUrl };
     });
     t.mock.method(globalThis, "fetch", async (input) => {
-        assert.equal(decodeURIComponent(new URL(input).pathname.slice("/image/".length)), "Red cup of coffee");
+        assert.match(decodeURIComponent(new URL(input).pathname.slice("/image/".length)), /Coffee launch$/);
         return pollinationsImageResponse();
     });
     const res = response();
@@ -701,7 +733,7 @@ test("plain Gemini text falls back to the original prompt for image generation",
     await mockGeminiText(t, "Fresh coffee #coffee");
     await mockGenerationCreate(t);
     await mockCloudinaryUpload(t);
-    t.mock.method(globalThis, "fetch", async (input) => { assert.equal(decodeURIComponent(new URL(input).pathname.slice("/image/".length)), "Coffee launch"); return pollinationsImageResponse(); });
+    t.mock.method(globalThis, "fetch", async input => { assert.match(decodeURIComponent(new URL(input).pathname.slice("/image/".length)), /Coffee launch$/); return pollinationsImageResponse(); });
     const res = response();
     await generatePost({ user, body: { prompt: "Coffee launch", generateImage: true } }, res);
     assert.equal(res.statusCode, 201);
@@ -772,6 +804,9 @@ test("POST /api/posts/generate is protected and returns a saved generation", asy
 });
 
 async function postApi(t) {
+    setGenerationEnv(t, "CLOUDINARY_CLOUD_NAME", new URL(persistedImageUrl).pathname.split("/")[1]);
+    const { limitPostWrites } = await import("../middlewares/providerLimits.ts");
+    t.after(() => limitPostWrites.resetKey(id.toString()));
     const { default: postRouter } = await import("../routes/postRoutes.ts");
     const { post: Post } = await import("../models/post.model.ts");
     const { cloudinary } = await import("../config/cloudinary.ts");
@@ -779,7 +814,7 @@ async function postApi(t) {
     t.mock.method(Account, "find", async filter => {
         assert.equal(filter.user, id);
         assert.equal(filter.status, "connected");
-        return [{ platform: "twitter", zernioAccountId: "provider-twitter" }];
+        return [{ _id: new mongoose.Types.ObjectId(), platform: "twitter", zernioAccountId: "provider-twitter", handle: "@coffee" }];
     });
     t.mock.method(User, "findOne", () => ({ select: async () => user }));
     const create = t.mock.method(Post, "create", async (data) => {
@@ -823,13 +858,40 @@ function mockUploadStream(upload, result = { secure_url: persistedImageUrl, reso
 
 test("post routes require authentication before processing uploads", async (t) => {
     const api = await postApi(t);
-    for (const [method, path] of [["GET", ""], ["GET", "/generations"], ["POST", ""], ["POST", "/generate"]]) {
+    for (const [method, path] of [["GET", ""], ["GET", "/generations"], ["GET", "/one/insights"], ["POST", ""], ["POST", "/generate"], ["GET", "/media"], ["POST", "/media"], ["POST", "/drafts"], ["PATCH", "/drafts/one"], ["POST", "/drafts/one/schedule"], ["POST", "/rewrite"], ["PATCH", "/one/schedule"], ["POST", "/one/destinations/two/retry"]]) {
         const result = await fetch(api.url + path, { method, ...(method === "POST" ? { body: scheduleForm(scheduleFields(), "text/plain") } : {}) });
         assert.equal(result.status, 401);
         await result.arrayBuffer();
     }
     assert.equal(api.create.mock.callCount(), 0);
     assert.equal(api.upload.mock.callCount(), 0);
+});
+
+test("generation and rewrite share one AI budget per authenticated user", async t => {
+    const { limitAiRequests } = await import("../middlewares/providerLimits.ts");
+    const app = express();
+    const actor = new mongoose.Types.ObjectId();
+    const secondActor = new mongoose.Types.ObjectId();
+    const handler = t.mock.fn((_req, res) => res.sendStatus(204));
+    app.post(["/generate", "/rewrite"], (req, _res, next) => {
+        req.user = { _id: req.headers["x-test-actor"] === "second" ? secondActor : actor };
+        next();
+    }, limitAiRequests, handler);
+    const server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const base = "http://127.0.0.1:" + server.address().port;
+    for (let index = 0; index < 8; index++) {
+        const result = await fetch(base + (index % 2 ? "/rewrite" : "/generate"), { method: "POST" });
+        assert.equal(result.status, 204);
+    }
+    const limited = await fetch(base + "/generate", { method: "POST" });
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get("retry-after")) > 0);
+    await limited.arrayBuffer();
+    assert.equal(handler.mock.callCount(), 8);
+    const independent = await fetch(base + "/rewrite", { method: "POST", headers: { "x-test-actor": "second" } });
+    assert.equal(independent.status, 204);
 });
 
 test("post routes list only the current user's posts and generations", async (t) => {
@@ -856,34 +918,58 @@ test("post route saves a text-only schedule with its date and authenticated owne
     assert.equal(saved.user, id.toString());
     assert.equal(saved.status, "scheduled");
     assert.equal(saved.scheduledfor, fields.scheduledFor);
+    assert.equal(saved.destinations[0].zernioAccountId, "provider-twitter");
     assert.equal(api.create.mock.calls[0].arguments[0].user, id);
     assert.equal(api.upload.mock.callCount(), 0);
 });
 
-test("post route reuses an existing HTTPS media URL without uploading it again", async (t) => {
+test("post route reuses an owned generation image without uploading it again", async (t) => {
     const api = await postApi(t);
+    const { Generation } = await import("../models/Generations.ts");
+    t.mock.method(Generation, "exists", async filter => {
+        assert.deepEqual(filter, { user: id, mediaUrl: persistedImageUrl, mediaType: "image" });
+        return { _id: id };
+    });
     const result = await fetch(api.url, { method: "POST", headers: { ...api.headers, "Content-Type": "application/json" }, body: JSON.stringify(scheduleFields({ mediaUrl: persistedImageUrl, mediaType: "image" })) });
     assert.equal(result.status, 201);
     assert.equal((await result.json()).mediaUrl, persistedImageUrl);
     assert.equal(api.upload.mock.callCount(), 0);
 });
 
+test("post route rejects third-party attachments and managed attachments outside the user's library", async t => {
+    const api = await postApi(t);
+    const { Generation } = await import("../models/Generations.ts");
+    const { MediaAsset } = await import("../models/MediaAsset.ts");
+    const generations = t.mock.method(Generation, "exists", async () => null);
+    t.mock.method(MediaAsset, "exists", async () => null);
+    for (const mediaUrl of ["https://example.test/photo.jpg", persistedImageUrl]) {
+        const result = await fetch(api.url, { method: "POST", headers: { ...api.headers, "Content-Type": "application/json" },
+            body: JSON.stringify(scheduleFields({ mediaUrl, mediaType: "image" })) });
+        assert.equal(result.status, 400);
+        await result.arrayBuffer();
+    }
+    assert.equal(generations.mock.callCount(), 1);
+    assert.equal(api.create.mock.callCount(), 0);
+    assert.equal(api.upload.mock.callCount(), 0);
+});
+
 for (const [mime, mediaType] of [["image/png", "image"], ["video/mp4", "video"]]) {
     test("post route uploads " + mediaType + " from memory before saving the post", async (t) => {
         const api = await postApi(t);
-        const chunks = mockUploadStream(api.upload, { secure_url: persistedImageUrl, resource_type: mediaType });
+        const mediaUrl = mediaType === "video" ? persistedImageUrl.replace("/image/upload/", "/video/upload/").replace(/\.[^/.]+$/, ".mp4") : persistedImageUrl;
+        const chunks = mockUploadStream(api.upload, { secure_url: mediaUrl, resource_type: mediaType });
         const fields = scheduleFields();
         const result = await fetch(api.url, { method: "POST", headers: api.headers, body: scheduleForm(fields, mime) });
         assert.equal(result.status, 201);
         const saved = await result.json();
-        assert.equal(saved.mediaUrl, persistedImageUrl);
+        assert.equal(saved.mediaUrl, mediaUrl);
         assert.equal(saved.mediaType, mediaType);
         assert.equal(saved.scheduledfor, fields.scheduledFor);
         assert.deepEqual(Buffer.concat(chunks), Buffer.from([137, 80, 78, 71]));
         assert.equal(api.upload.mock.calls[0].arguments[0].resource_type, "auto");
         assert.equal(api.upload.mock.calls[0].arguments[0].folder, "SocialSyncAI");
         assert.equal(api.upload.mock.callCount(), 1);
-        assert.equal(api.create.mock.calls[0].arguments[0].mediaUrl, persistedImageUrl);
+        assert.equal(api.create.mock.calls[0].arguments[0].mediaUrl, mediaUrl);
     });
 }
 
@@ -959,3 +1045,64 @@ for (const kind of ["empty", "declared oversized", "streamed oversized"]) {
         await assert.rejects(generatePollinationsImage("Coffee beans"), /image data|10 MB/);
     });
 }
+
+test("OAuth reports an inaccessible saved profile without accepting another workspace", async t => {
+    const { generateAuthUrl } = await import("../controllers/socialAuth.controller.ts");
+    const { default: zernio } = await import("../config/Zernio.ts");
+    const request = t.mock.method(zernio.connect, "getConnectUrl", async () => {
+        throw Object.assign(new Error("Private profile details"), { statusCode: 404 });
+    });
+    const list = t.mock.method(zernio.profiles, "listProfiles", async ({ query }) => {
+        assert.equal(query.externalId, String(id));
+        return { data: { profiles: [{ _id: "foreign-profile", externalId: "foreign-user" }] } };
+    });
+    const create = t.mock.method(zernio.profiles, "createProfile", async () => assert.fail("Unexpected remote profile creation"));
+    const update = t.mock.method(User, "updateOne", async () => assert.fail("Unexpected profile reassignment"));
+    const res = response();
+    await generateAuthUrl({ user, params: { platform: "instagram" } }, res);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.code, "ZERNIO_PROFILE_UNAVAILABLE");
+    assert.match(res.body.message, /check that the backend API key/i);
+    assert.ok(!JSON.stringify(res.body).includes("Private"));
+    assert.equal(request.mock.callCount(), 1);
+    assert.equal(list.mock.callCount(), 1);
+    assert.equal(create.mock.callCount(), 0);
+    assert.equal(update.mock.callCount(), 0);
+});
+
+test("OAuth recovers only an accessible profile linked to the same local user", async t => {
+    const { generateAuthUrl } = await import("../controllers/socialAuth.controller.ts");
+    const { default: zernio } = await import("../config/Zernio.ts");
+    t.mock.method(zernio.profiles, "listProfiles", async () => ({ data: { profiles: [
+        { _id: "foreign-profile", externalId: "foreign-user" }, { _id: "replacement", externalId: String(id) },
+    ] } }));
+    const request = t.mock.method(zernio.connect, "getConnectUrl", async ({ query }) => {
+        if (query.profileId === "profile-a") throw Object.assign(new Error("Profile not found"), { statusCode: 404 });
+        assert.equal(query.profileId, "replacement");
+        return { data: { authUrl: "https://example.com/oauth" } };
+    });
+    const update = t.mock.method(User, "updateOne", async (filter, changes) => {
+        assert.deepEqual(filter, { _id: id, zernioProfileId: "profile-a" });
+        assert.deepEqual(changes, { $set: { zernioProfileId: "replacement" } });
+        return { matchedCount: 1 };
+    });
+    const res = response();
+    await generateAuthUrl({ user, params: { platform: "instagram" } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { url: "https://example.com/oauth" });
+    assert.equal(update.mock.callCount(), 1);
+    assert.equal(request.mock.callCount(), 2);
+});
+
+test("sync reports an inaccessible profile and preserves saved account records", async t => {
+    const { syncAccounts } = await import("../controllers/socialAuth.controller.ts");
+    const { default: zernio } = await import("../config/Zernio.ts");
+    const { Account } = await import("../models/Accounts.ts");
+    t.mock.method(zernio.accounts, "listAccounts", async () => { throw Object.assign(new Error("Profile not found"), { statusCode: 404 }); });
+    const reconcile = t.mock.method(Account, "updateMany", async () => assert.fail("Account list was not verified"));
+    const res = response();
+    await syncAccounts({ user }, res);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.code, "ZERNIO_PROFILE_UNAVAILABLE");
+    assert.equal(reconcile.mock.callCount(), 0);
+});

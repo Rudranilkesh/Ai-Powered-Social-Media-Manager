@@ -1,18 +1,17 @@
 import { AlertCircleIcon, CheckCircleIcon, PlusIcon, UnplugIcon } from "lucide-react";
 import { PLATFORMS } from "../assets/assets";
+import { canonicalPlatform } from "../api/types";
+import type { Account } from "../api/types";
 
 interface AccountListProps {
-    accounts: {
-        _id: string;
-        handle: string;
-        platform: string;
-        status: string;
-    }[];
+    accounts: Account[];
     onDisconnect: (accountId: string) => Promise<void>
     disconnectingId?: string;
+    connecting: string | null;
+    onReconnect: (account: Account) => Promise<void>;
 }
 
-const AccountList = ({ accounts, onDisconnect, disconnectingId }: AccountListProps) => {
+const AccountList = ({ accounts, onDisconnect, disconnectingId, connecting, onReconnect }: AccountListProps) => {
     const handleDisconnect = async (accountId: string) => {
         const confirm = window.confirm("Are you sure you want to disconnect this account?")
         if (!confirm) return;
@@ -34,7 +33,7 @@ const AccountList = ({ accounts, onDisconnect, disconnectingId }: AccountListPro
     return (
         <div className="space-y-3">
             {accounts.map((account) => {
-                const meta = PLATFORMS.find((p) => p.id === account.platform);
+                const meta = PLATFORMS.find((p) => p.id === canonicalPlatform(account.platform));
                 if (!meta) return null;
 
                 return (
@@ -47,6 +46,8 @@ const AccountList = ({ accounts, onDisconnect, disconnectingId }: AccountListPro
                             <div className="text-sm text-slate-500 mt-0.5">
                                 {meta.name}
                             </div>
+                            {meta.id === "instagram" && account.status === "disconnected" &&
+                                <p className="mt-1 text-xs text-ink-muted">Sign in with this Instagram username when reconnecting.</p>}
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -63,9 +64,15 @@ const AccountList = ({ accounts, onDisconnect, disconnectingId }: AccountListPro
                             )}
 
                         </div>
+                        <button type="button" aria-label={`Reconnect ${meta.name} account ${account.handle}`}
+                            disabled={Boolean(connecting || disconnectingId)} aria-busy={connecting === account._id}
+                            onClick={() => { void onReconnect(account); }}
+                            className="min-h-10 rounded-full border border-line bg-surface px-3 text-sm font-medium text-brand hover:bg-surface-soft focus-visible:outline-2 disabled:opacity-60">
+                            {connecting === account._id ? "Opening..." : "Reconnect"}
+                        </button>
                         <button
                         type="button" aria-label={`Disconnect ${meta.name} account ${account.handle}`}
-                        disabled={Boolean(disconnectingId)} aria-busy={disconnectingId === account._id}
+                        disabled={Boolean(disconnectingId || connecting)} aria-busy={disconnectingId === account._id}
                         onClick={()=> handleDisconnect(account._id)} title="Disconnect account" className="ml-2 p-1.5 rounded-lg text-slate-300 group-hover:text-red-500 transition-all">
                             <UnplugIcon className="size-4"/>
                         </button>

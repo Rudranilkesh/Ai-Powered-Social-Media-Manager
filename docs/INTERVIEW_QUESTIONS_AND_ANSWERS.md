@@ -258,7 +258,7 @@ This is compatibility logic, not a new set of distinct social networks. The data
 
 AI Composer sends prompt, tone, and generateImage through the authenticated API client. The controller validates input and calls GoogleGenAI.interactions.create. It obtains output_text, attempts to parse content and imagePrompt, and rejects an empty caption. It then creates a Generation owned by req.user._id, attempts an activity write, and returns 201.
 
-The query mutation updates and refetches generation history. The result remains a suggestion until the user schedules it. The current model string is gemini-4-hydrogen; availability depends on the configured provider account. Code: post.controller.ts:generatePost and api/queries.ts:useGeneratePost.
+The query mutation updates and refetches generation history. The result remains a suggestion until the user schedules it. The primary model is gemini-3.5-flash-lite. The backend tries gemini-3.8-flash once if the primary is temporarily unavailable before caption text has been sent. Code: post.controller.ts:generatePost and api/queries.ts:useGeneratePost.
 
 ### Question 042 Why use Gemini for text and Pollinations for images
 
