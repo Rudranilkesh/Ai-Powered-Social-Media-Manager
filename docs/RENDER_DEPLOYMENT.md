@@ -1,5 +1,13 @@
 # Deploy SocialSync AI to Render
 
+## Test-only demo with the existing Vercel frontend
+
+Use a dedicated test database and test accounts for the demo. In the Render backend environment, keep `NODE_ENV=production`, set `CLERK_DEMO_MODE=true`, and set `FRONTEND_URL=https://ai-powered-social-media-manager.vercel.app`. Use the matching development `pk_test_…` and `sk_test_…` keys for `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`. Deploy the backend from the branch with demo-mode support, then open its public URL and confirm it responds with `Server is Live!`.
+
+In the existing Vercel frontend project, set `VITE_CLERK_PUBLISHABLE_KEY` to the same `pk_test_…` key and `VITE_API_BASE_URL` to the Render backend's HTTPS URL plus `/api`. Apply them to the Vercel environment serving the demo, then redeploy the frontend so Vite includes the values in its build. Keep the secret key on Render. Use the exact Vercel origin configured above when signing in.
+
+For a production launch, remove `CLERK_DEMO_MODE`, connect a custom frontend domain, and configure the matching live Clerk keys and new frontend origin. [Clerk on Vercel](https://clerk.com/docs/guides/development/deployment/vercel)
+
 Deploy the Express API as a Node Web Service and the Vite frontend as a Static Site. If you already created a service on Render, update its settings using the steps below. For a fresh setup, `render.yaml` can also create both services through **New → Blueprint**. Manual setup lets you copy the API's assigned URL before configuring the frontend.
 
 ## 1. Prepare the production services
