@@ -62,6 +62,7 @@ initScheduler()
 // global error handler
 app.use(errorHandler);
 
-app.listen(port, () => {
+const host = process.env.NODE_ENV === "production" ? "0.0.0.0" : undefined;
+app.listen({ port, host }, () => {
     console.log(`Server is running at http://localhost:${port}`);
 });
