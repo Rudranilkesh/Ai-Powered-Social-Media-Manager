@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useRef, useState } from "react";
 import { PLATFORMS } from "../assets/assets";
 import { apiErrorMessage } from "../api/errors";
-import { metrics, publishedPlatforms, usePostInsights } from "../api/postInsights";
+import { platformMetrics, publishedPlatforms, usePostInsights } from "../api/postInsights";
 import type { InsightRow } from "../api/postInsights";
 import { usePosts } from "../api/queries";
+import { canonicalPlatform } from "../api/types";
 import type { Post } from "../api/types";
 import DataStatus from "../components/DataStatus";
 import PlatformFilter from "../components/PlatformFilter";
@@ -34,6 +35,8 @@ function destinationPlatforms(post: Post) {
 function PublicationInsights({ row }: { row: InsightRow }) {
     const platform = PLATFORMS.find(item => item.id === row.platform);
     const state = insightStates[row.status];
+    const metrics = platformMetrics[canonicalPlatform(row.platform)] ?? [];
+    const wideColumns = metrics.length === 6 ? "@3xl:grid-cols-6" : metrics.length === 5 ? "@3xl:grid-cols-5" : "@3xl:grid-cols-4";
     const StatusIcon = row.status === "synced" ? CircleCheckIcon : row.status === "pending" ? ClockIcon : CircleAlertIcon;
     const statusClass = row.status === "synced" ? "bg-positive/10 text-positive"
         : row.status === "pending" ? "bg-caution/10 text-caution"
@@ -59,7 +62,7 @@ function PublicationInsights({ row }: { row: InsightRow }) {
             </div>
         </header>
         <div className="space-y-4 p-4 sm:px-6">
-            <dl className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @3xl:grid-cols-6">
+            <dl className={`grid grid-cols-2 gap-2 @sm:grid-cols-3 ${wideColumns}`}>
                 {metrics.map(([key, label]) => <div key={key} className="min-w-0 rounded-xl border border-line bg-canvas px-3 py-3 @3xl:px-4">
                     <dt className="wrap-anywhere text-xs font-medium text-ink-muted">{label}</dt>
                     <dd className="mt-1 wrap-anywhere text-xl leading-7 font-semibold tabular-nums text-ink">{row.metrics?.[key] == null

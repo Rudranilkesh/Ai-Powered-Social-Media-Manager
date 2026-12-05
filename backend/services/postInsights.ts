@@ -1,6 +1,6 @@
 import { getRequiredEnv } from "../config/env.js";
 
-export const insightMetrics = ["views", "likes", "impressions", "reach", "comments", "shares"] as const;
+export const insightMetrics = ["views", "likes", "impressions", "reach", "comments", "shares", "reposts"] as const;
 type Metric = typeof insightMetrics[number];
 type InsightStatus = "synced" | "pending" | "unavailable" | "disconnected" | "access_required" | "rate_limited" | "error"
     | "publish_failed" | "not_published";
