@@ -222,6 +222,11 @@ for (const override of [
     { FRONTEND_URL: "https://user:pass@app.example.com" },
     { NODE_ENV: "production", FRONTEND_URL: "http://localhost:5173" },
     { NODE_ENV: "production", FRONTEND_URL: "https://app.example.com" },
+    { NODE_ENV: "production", FRONTEND_URL: "https://demo.vercel.app", CLERK_DEMO_MODE: "false" },
+    { NODE_ENV: "production", FRONTEND_URL: "http://demo.vercel.app", CLERK_DEMO_MODE: "true" },
+    { NODE_ENV: "production", FRONTEND_URL: "https://demo.vercel.app:444", CLERK_DEMO_MODE: "true" },
+    { NODE_ENV: "production", FRONTEND_URL: "https://demo.vercel.app.example.com", CLERK_DEMO_MODE: "true" },
+    { NODE_ENV: "production", FRONTEND_URL: "", CLERK_DEMO_MODE: "true" },
     { CLERK_SECRET_KEY: "sk_live_fake_mismatched_instance_type" },
 ]) {
     test("rejects unsafe authentication configuration: " + JSON.stringify(override), t => {
@@ -232,3 +237,16 @@ for (const override of [
         assert.throws(() => getClerkConfig());
     });
 }
+
+test("explicit demo mode accepts test keys for one HTTPS Vercel origin", async t => {
+    const origin = "https://demo.vercel.app";
+    for (const [key, value] of Object.entries({ NODE_ENV: "production", FRONTEND_URL: origin, CLERK_DEMO_MODE: "true" })) {
+        const previous = process.env[key]; process.env[key] = value;
+        t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    }
+    assert.equal(getClerkConfig().frontendOrigin, origin);
+    const allowed = await clerkService.authenticate(sessionToken({ azp: origin }));
+    const denied = await clerkService.authenticate(sessionToken({ azp: "https://other.vercel.app" }));
+    assert.equal(allowed.isAuthenticated, true);
+    assert.equal(denied.isAuthenticated, false);
+});
