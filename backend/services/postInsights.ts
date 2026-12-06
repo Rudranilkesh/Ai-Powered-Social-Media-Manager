@@ -1,5 +1,6 @@
 import { getRequiredEnv } from "../config/env.js";
 import { readMetaPostInsights, usesMetaInsights } from "./metaPostInsights.js";
+import type { InstagramAuthorization } from "./metaPostInsights.js";
 
 export const insightMetrics = ["views", "likes", "impressions", "reach", "comments", "shares", "reposts"] as const;
 type Metric = typeof insightMetrics[number];
@@ -92,7 +93,9 @@ function fetchZernio(url: URL) {
     });
 }
 
-async function readMetaDestinations(targets: InsightTarget[], postId: string, video: boolean) {
+type InstagramAuthorizations = ReadonlyMap<string, InstagramAuthorization>;
+
+async function readMetaDestinations(targets: InsightTarget[], postId: string, video: boolean, instagramAuthorizations?: InstagramAuthorizations) {
     let entries: Record<string, unknown>[];
     try {
         const url = new URL(`https://zernio.com/api/v1/posts/${encodeURIComponent(postId)}`);
@@ -112,7 +115,7 @@ async function readMetaDestinations(targets: InsightTarget[], postId: string, vi
         const entry = entries.find(item => item.platform === target.platform && item.status === "published" &&
             (typeof item.accountId === "string" ? item.accountId : record(item.accountId)._id) === target.accountId);
         const row = normalizeRow(target, entry ?? {}, false, video);
-        return entry ? readMetaPostInsights(row, entry.platformPostId) : row;
+        return entry ? readMetaPostInsights(row, entry.platformPostId, instagramAuthorizations?.get(target.id)) : row;
     }));
 }
 
@@ -149,13 +152,13 @@ async function readMatchedInsights(target: InsightTarget, entry: Record<string, 
     }
 }
 
-export async function readDestinationInsights(target: InsightTarget, video: boolean): Promise<InsightRow> {
+export async function readDestinationInsights(target: InsightTarget, video: boolean, instagramAuthorizations?: InstagramAuthorizations): Promise<InsightRow> {
     const base = normalizeRow(target, {}, false, video);
     if (!target.providerPostId) return base;
     if (!target.accountId) return { ...base, status: "disconnected" };
 
     if (usesMetaInsights(target.platform)) {
-        const [row] = await readMetaDestinations([target], target.providerPostId, video);
+        const [row] = await readMetaDestinations([target], target.providerPostId, video, instagramAuthorizations);
         return row ?? base;
     }
 
@@ -165,13 +168,13 @@ export async function readDestinationInsights(target: InsightTarget, video: bool
     return readMatchedInsights(target, entry ?? {}, result.pending, video);
 }
 
-export async function readLegacyInsights(platform: string, targets: InsightTarget[], video: boolean): Promise<InsightRow[]> {
+export async function readLegacyInsights(platform: string, targets: InsightTarget[], video: boolean, instagramAuthorizations?: InstagramAuthorizations): Promise<InsightRow[]> {
     const base: InsightRow = { id: platform, platform, status: "unavailable" };
     const postId = targets[0]?.providerPostId;
     if (!postId) return [base];
     if (!targets.some(target => target.accountId)) return [{ ...base, status: "disconnected" }];
 
-    if (usesMetaInsights(platform)) return readMetaDestinations(targets.filter(target => target.accountId), postId, video);
+    if (usesMetaInsights(platform)) return readMetaDestinations(targets.filter(target => target.accountId), postId, video, instagramAuthorizations);
 
     const result = await requestAnalytics(postId, platform);
     if (!result.entries) return [{ ...base, status: result.status }];

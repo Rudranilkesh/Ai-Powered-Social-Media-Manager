@@ -1,6 +1,10 @@
 import type { InsightRow } from "./postInsights.js";
 
 type Metrics = NonNullable<InsightRow["metrics"]>;
+export interface InstagramAuthorization {
+    accountId: string;
+    accessToken: string;
+}
 type FetchStatus = "access_required" | "rate_limited" | "unavailable" | "error";
 type GraphResult = { body: Record<string, unknown>; status?: never } | { body?: never; status: FetchStatus };
 const graphVersion = "v27.0";
@@ -74,16 +78,16 @@ function result(row: InsightRow, metrics: Metrics, status: InsightRow["status"] 
         : { ...row, status: status === "synced" ? "unavailable" : status };
 }
 
-async function instagram(row: InsightRow, nativeId: string | undefined, signal: AbortSignal): Promise<InsightRow> {
-    const token = process.env.META_INSTAGRAM_ACCESS_TOKEN?.trim();
+async function instagram(row: InsightRow, nativeId: string | undefined, signal: AbortSignal, authorization?: InstagramAuthorization): Promise<InsightRow> {
+    const token = authorization?.accessToken ?? process.env.META_INSTAGRAM_ACCESS_TOKEN?.trim();
     if (!token) return { ...row, status: "access_required" };
-    const facebookLogin = process.env.META_INSTAGRAM_LOGIN === "facebook";
+    const facebookLogin = Boolean(authorization) || process.env.META_INSTAGRAM_LOGIN === "facebook";
     const origin = facebookLogin ? facebookOrigin : instagramOrigin;
     const shortcode = instagramShortcode(row.url);
     const mediaId = id(nativeId);
     if (!shortcode && !mediaId) return row;
 
-    const accountId = facebookLogin ? id(process.env.META_INSTAGRAM_USER_ID?.trim()) : undefined;
+    const accountId = facebookLogin ? id(authorization?.accountId ?? process.env.META_INSTAGRAM_USER_ID?.trim()) : undefined;
     if (facebookLogin && !accountId) return { ...row, status: "access_required" };
     const account = await graph(origin, accountId ?? "me", token, {
         fields: facebookLogin ? "id,username" : "user_id,username",
@@ -149,8 +153,8 @@ async function facebook(row: InsightRow, nativeId: string | undefined, signal: A
     return result(row, { ...nativeMetrics, ...stats }, !post.body && post.status !== "unavailable" ? post.status : "synced");
 }
 
-export function readMetaPostInsights(row: InsightRow, nativeId: unknown) {
+export function readMetaPostInsights(row: InsightRow, nativeId: unknown, instagramAuthorization?: InstagramAuthorization) {
     const signal = AbortSignal.timeout(8000);
     const native = typeof nativeId === "string" ? nativeId : undefined;
-    return row.platform === "instagram" ? instagram(row, native, signal) : facebook(row, native, signal);
+    return row.platform === "instagram" ? instagram(row, native, signal, instagramAuthorization) : facebook(row, native, signal);
 }

@@ -198,76 +198,52 @@ test("GET and POST /api/meta/webhook verify hub.verify_token and X-Hub-Signature
     }
 });
 
-test("Instagram insights safely read META_INSTAGRAM_ACCESS_TOKEN via Bearer header", async (t) => {
+test("Instagram account insights require the signed-in user's Meta connection", async (t) => {
     setEnv(t, {
         META_INSTAGRAM_ACCESS_TOKEN: "EAA_test_instagram_env_token",
-        META_INSTAGRAM_ACCOUNT_ID: undefined,
+        META_INSTAGRAM_ACCOUNT_ID: "ig_shared",
     });
-
     const userDoc = { _id: "507f1f77bcf86cd799439011", clerkUserId, email: "test@example.com", name: "Ritam" };
     t.mock.method(User, "findOne", () => ({ select: async () => userDoc }));
-    t.mock.method(MetaConnection, "findOne", () => ({
-        select: () => ({ lean: async () => null }),
-    }));
-
+    let connection = null;
+    t.mock.method(MetaConnection, "findOne", filter => {
+        assert.equal(String(filter.user), userDoc._id);
+        return { select: () => ({ lean: async () => connection }) };
+    });
     const app = createTestApp();
-    const server = await new Promise((resolve) => {
+    const server = await new Promise(resolve => {
         const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const liveFetch = globalThis.fetch;
+    const graphPaths = [];
+    t.mock.method(globalThis, "fetch", async (input, init) => {
+        const url = new URL(input);
+        if (url.hostname === "127.0.0.1") return liveFetch(input, init);
+        assert.equal(url.origin, "https://graph.facebook.com");
+        assert.equal(url.searchParams.has("access_token"), false);
+        assert.equal(init.headers.Authorization, "Bearer owned-page-token");
+        graphPaths.push(url.pathname);
+        if (url.pathname.endsWith("/ig_owned")) return Response.json({ id: "ig_owned", username: "local_test" });
+        return Response.json({ data: [] });
     });
 
     try {
-        const base = `http://127.0.0.1:${server.address().port}`;
-        const originalFetch = globalThis.fetch;
-        t.after(() => { globalThis.fetch = originalFetch; });
+        const url = "http://127.0.0.1:" + server.address().port + "/api/meta/insights/instagram";
+        const options = { headers: { Authorization: "Bearer " + sessionToken() } };
+        assert.equal((await fetch(url, options)).status, 404);
+        assert.equal((await fetch(url + "/ig_shared", options)).status, 404);
+        assert.equal(graphPaths.length, 0);
 
-        const seenAuthHeaders = [];
-        globalThis.fetch = async (input, init) => {
-            const url = String(input);
-            if (!url.startsWith("https://graph.facebook.com/")) {
-                return originalFetch(input, init);
-            }
-            assert.equal(new URL(url).searchParams.get("access_token"), null, "token must not be placed in query string");
-            seenAuthHeaders.push(init?.headers?.Authorization);
-
-            if (url.includes("/me/accounts?")) {
-                return new Response(JSON.stringify({
-                    data: [{
-                        id: "fb_page_1",
-                        name: "My Page",
-                        access_token: "EAA_page_token",
-                        instagram_business_account: { id: "ig_biz_99", username: "ritam_ig" },
-                    }],
-                }), { status: 200 });
-            }
-            if (url.includes("/ig_biz_99?")) {
-                return new Response(JSON.stringify({ id: "ig_biz_99", username: "ritam_ig", followers_count: 1500 }), { status: 200 });
-            }
-            if (url.includes("/ig_biz_99/insights?")) {
-                return new Response(JSON.stringify({ data: [{ name: "reach", total_value: { value: 420 } }] }), { status: 200 });
-            }
-            if (url.includes("/ig_biz_99/media?")) {
-                return new Response(JSON.stringify({ data: [{ id: "media_1", like_count: 55 }] }), { status: 200 });
-            }
-            return new Response(JSON.stringify({ error: { message: "Not found" } }), { status: 404 });
-        };
-
-        const token = sessionToken();
-        const res = await fetch(`${base}/api/meta/insights/instagram`, {
-            headers: { Authorization: `Bearer ${token}` },
-        });
-        assert.equal(res.status, 200);
-        const body = await res.json();
-        assert.equal(body.source, "env");
-        assert.equal(body.profile.id, "ig_biz_99");
-        assert.equal(body.accountInsights[0].name, "reach");
-        assert.equal(body.recentMedia[0].id, "media_1");
-        assert.equal(seenAuthHeaders[0], "Bearer EAA_test_instagram_env_token");
-
-        const foreignRes = await fetch(`${base}/api/meta/insights/instagram/ig_foreign_999`, {
-            headers: { Authorization: `Bearer ${token}` },
-        });
-        assert.equal(foreignRes.status, 404);
+        connection = { pages: [{ instagramBusinessAccountId: "ig_owned", pageAccessToken: "owned-page-token" }] };
+        assert.equal((await fetch(url + "/ig_shared", options)).status, 404);
+        assert.equal(graphPaths.length, 0);
+        const response = await fetch(url, options);
+        assert.equal(response.status, 200);
+        const body = await response.json();
+        assert.equal(body.source, "oauth");
+        assert.equal(body.profile.id, "ig_owned");
+        assert.doesNotMatch(JSON.stringify(body), /owned-page-token/);
     } finally {
-        await new Promise((resolve) => server.close(resolve));
+        await new Promise(resolve => server.close(resolve));
     }
 });

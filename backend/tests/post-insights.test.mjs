@@ -3,6 +3,7 @@ import test from "node:test";
 import mongoose from "mongoose";
 import { post as Post } from "../models/post.model.ts";
 import { Account } from "../models/Accounts.ts";
+import { MetaConnection } from "../models/MetaConnection.ts";
 import { PostInsights } from "../models/PostInsights.ts";
 import { getPostInsights } from "../controllers/postInsights.controller.ts";
 import { readDestinationInsights, readLegacyInsights } from "../services/postInsights.ts";
@@ -35,14 +36,8 @@ test("unknown and foreign post IDs do not trigger analytics reads", async t => {
     assert.equal(provider.mock.callCount(), 0);
 });
 
-test("persists mixed-provider metrics and serves them from the owned cache", async t => {
-    const previous = process.env.META_INSTAGRAM_ACCESS_TOKEN;
-    t.after(() => {
-        if (previous === undefined) delete process.env.META_INSTAGRAM_ACCESS_TOKEN;
-        else process.env.META_INSTAGRAM_ACCESS_TOKEN = previous;
-    });
+test("persists mixed-provider metrics using the owned Meta connection and serves them from the owned cache", async t => {
     process.env.ZERNIO_API_KEY = "offline-insights";
-    process.env.META_INSTAGRAM_ACCESS_TOKEN = "offline-instagram";
     const destinations = ["instagram", "linkedin", "facebook"].map((platform, index) => ({
         _id: "destination-" + index, accountId: new mongoose.Types.ObjectId(), zernioAccountId: "remote-" + index,
         providerPostId: "post-" + index, status: "published", platform, handle: "test-" + index,
@@ -55,13 +50,21 @@ test("persists mixed-provider metrics and serves them from the owned cache", asy
         assert.equal(filter.status, "connected");
         return query([ig, li].map(item => ({ _id: item.accountId, zernioAccountId: item.zernioAccountId })));
     });
+    t.mock.method(MetaConnection, "findOne", filter => {
+        assert.equal(filter.user, user._id);
+        assert.equal(filter.status, "connected");
+        return query({ pages: [
+            { instagramUsername: "other", instagramBusinessAccountId: "9999", pageAccessToken: "foreign" },
+            { instagramUsername: ig.handle, instagramBusinessAccountId: "1100", pageAccessToken: "offline-instagram" },
+        ] });
+    });
     let instagramViews = 15;
     let instagramStatus = 200;
     const provider = t.mock.method(globalThis, "fetch", async (url, options) => {
-        if (url.origin === "https://graph.instagram.com") {
+        if (url.origin === "https://graph.facebook.com") {
             assert.equal(options.headers.Authorization, "Bearer offline-instagram");
             assert.equal(url.searchParams.has("access_token"), false);
-            if (url.pathname.endsWith("/me")) return Response.json({ user_id: "1100", username: ig.handle });
+            if (url.pathname.endsWith("/1100")) return Response.json({ id: "1100", username: ig.handle });
             if (url.pathname.endsWith("/1100/media")) return Response.json({ data: [
                 { id: "2201", permalink: "https://www.instagram.com/p/other/", like_count: 999 },
                 { id: "2202", permalink: "https://www.instagram.com/p/test/", like_count: 0 },
@@ -117,6 +120,7 @@ test("persists mixed-provider metrics and serves them from the owned cache", asy
     assert.equal(first.body.rows[2].status, "disconnected");
     assert.equal(first.body.rows[3].status, "publish_failed");
     assert.equal(first.body.rows[3].providerPostId, undefined);
+    assert.doesNotMatch(JSON.stringify(first.body) + saved.source, /offline-instagram/);
     assert.equal(write.mock.callCount(), 1);
     assert.equal(provider.mock.callCount(), 5);
     const cached = response();

@@ -2,12 +2,14 @@ import type { Response } from "express";
 import { isObjectIdOrHexString } from "mongoose";
 import type { AuthRequest } from "../middlewares/auth.middlewares.js";
 import { Account } from "../models/Accounts.js";
+import { MetaConnection } from "../models/MetaConnection.js";
 import { post as Post } from "../models/post.model.js";
 import { PostInsights } from "../models/PostInsights.js";
 import { canonicalPlatform } from "../services/connectedAccounts.js";
 import type { StoredPlatform } from "../services/connectedAccounts.js";
 import { readDestinationInsights, readLegacyInsights } from "../services/postInsights.js";
 import type { InsightRow, InsightTarget } from "../services/postInsights.js";
+import type { InstagramAuthorization } from "../services/metaPostInsights.js";
 
 const refreshes = new Map<string, Promise<{ rows: InsightRow[]; checkedAt: Date }>>();
 
@@ -78,9 +80,24 @@ export async function getPostInsights(req: AuthRequest, res: Response): Promise<
         if (!refresh) {
             refresh = (async () => {
                 const video = post.mediaType === "video";
+                const instagramTargets = targets.filter(target => target.platform === "instagram" && target.accountId && target.handle);
+                const instagramAuthorizations = new Map<string, InstagramAuthorization>();
+                if (instagramTargets.length) {
+                    const connection = await MetaConnection.findOne({ user: owner.user, status: "connected" })
+                        .select("+pages.pageAccessToken").lean();
+                    for (const target of instagramTargets) {
+                        const page = connection?.pages.find(item => item.instagramUsername?.toLowerCase() ===
+                            target.handle?.replace(/^@/, "").toLowerCase());
+                        if (page?.instagramBusinessAccountId && page.pageAccessToken) {
+                            instagramAuthorizations.set(target.id, {
+                                accountId: page.instagramBusinessAccountId, accessToken: page.pageAccessToken,
+                            });
+                        }
+                    }
+                }
                 const latest = destinations.length
-                    ? await Promise.all(targets.map(target => readDestinationInsights(target, video)))
-                    : (await Promise.all(platforms.map(platform => readLegacyInsights(platform, targets.filter(target => target.platform === platform), video)))).flat();
+                    ? await Promise.all(targets.map(target => readDestinationInsights(target, video, instagramAuthorizations)))
+                    : (await Promise.all(platforms.map(platform => readLegacyInsights(platform, targets.filter(target => target.platform === platform), video, instagramAuthorizations)))).flat();
                 const previousById = new Map(cached?.rows.map(row => [row.id, row]));
                 const rows = latest.map(row => {
                     const previous = previousById.get(row.id);

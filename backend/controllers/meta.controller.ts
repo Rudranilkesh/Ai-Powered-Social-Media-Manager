@@ -5,12 +5,10 @@ import { MetaConnection } from "../models/MetaConnection.js";
 import { recordActivity } from "../services/activityService.js";
 import {
     buildMetaAuthUrl,
-    discoverInstagramAccountsFromToken,
     exchangeMetaCodeForConnection,
     fetchFacebookPageInsights,
     fetchInstagramInsights,
     getEnvInstagramAccessToken,
-    getEnvInstagramAccountId,
     getMetaConfig,
     getMetaWebhookVerifyToken,
     MetaGraphError,
@@ -250,47 +248,7 @@ export const getInstagramAccountInsights = async (req: AuthRequest, res: Respons
             return;
         }
 
-        const envToken = getEnvInstagramAccessToken();
-        if (!envToken) {
-            res.status(404).json({
-                message: "No connected Instagram Business account found. Connect Meta or configure META_INSTAGRAM_ACCESS_TOKEN.",
-            });
-            return;
-        }
-
-        const envAccountId = getEnvInstagramAccountId();
-        let targetId = "";
-        let targetToken = envToken;
-
-        if (requestedId) {
-            if (envAccountId && requestedId === envAccountId) {
-                targetId = envAccountId;
-            } else {
-                const discovered = await discoverInstagramAccountsFromToken(envToken);
-                const match = discovered.find((item) => item.igAccountId === requestedId);
-                if (!match) {
-                    res.status(404).json({ message: "Instagram Business account not found for your Meta token." });
-                    return;
-                }
-                targetId = match.igAccountId;
-                targetToken = match.accessToken;
-            }
-        } else if (envAccountId) {
-            targetId = envAccountId;
-        } else {
-            const discovered = await discoverInstagramAccountsFromToken(envToken);
-            if (!discovered.length) {
-                res.status(404).json({
-                    message: "No Instagram Business account was found for META_INSTAGRAM_ACCESS_TOKEN. Link an IG Business account to your Page or set META_INSTAGRAM_ACCOUNT_ID.",
-                });
-                return;
-            }
-            targetId = discovered[0].igAccountId;
-            targetToken = discovered[0].accessToken;
-        }
-
-        const insights = await fetchInstagramInsights(targetId, targetToken, period);
-        res.json({ source: "env", ...insights });
+        res.status(404).json({ message: "Connect this Instagram Business account through Meta to view account insights." });
     } catch (error) {
         if (error instanceof MetaGraphError) {
             res.status(error.status).json({ message: error.message, code: error.code });
