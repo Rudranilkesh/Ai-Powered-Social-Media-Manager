@@ -1,5 +1,7 @@
 # SocialSync AI Documentation
 
+The [current system design snapshot](current/system-design/README.md) includes the single-picture architecture, Level 0 and Level 1 DFDs, the MongoDB ER diagram, and the SDLC diagram.
+
 The [posting workflow guide](POSTING_WORKFLOW.md) covers drafts, reusable media, account-specific captions, calendar scheduling, and destination results.
 
 The revised implementation documentation is in [current](current/). It follows the current Clerk, Gemini, Pollinations, Cloudinary, Zernio, Express, and MongoDB code.

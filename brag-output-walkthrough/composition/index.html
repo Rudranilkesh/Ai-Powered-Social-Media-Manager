@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SocialSync AI | Live product walkthrough</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+ @font-face{font-family:Outfit;src:url('assets/outfit.woff2') format('woff2');font-weight:100 900}
+ *{box-sizing:border-box}
+ html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+ body{background:#f8f3ed;font-family:Outfit,system-ui,sans-serif;color:#311f1c}
+ #root,.scene{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}
+ .scene{background-color:#f8f3ed;background-image:radial-gradient(ellipse at 83% 63%,#eac7bb99,transparent 66%),linear-gradient(#dec9bf40 1px,transparent 1px),linear-gradient(90deg,#dec9bf40 1px,transparent 1px);background-size:auto,68px 68px,68px 68px}
+ .scene.dark{background:radial-gradient(ellipse at 83% 63%,#713a2d,#3d241e 52%,#281916 88%);color:#fff8ee}
+ .topline{position:absolute;top:54px;left:108px;right:108px;display:flex;align-items:center;gap:14px;font-size:24px;font-weight:600;letter-spacing:.2px}
+ .topline img{width:43px;height:43px}.phase{margin-left:auto;font-size:20px;letter-spacing:2px;text-transform:uppercase;color:#825449}.dark .phase{color:#efb4a9}
+ .heading{position:absolute;top:124px;left:108px;right:108px;display:grid;gap:11px}
+ h1,h2,p{margin:0}h1{font-size:78px;letter-spacing:-3.9px;font-weight:650;line-height:1.05}
+ .heading p{font-size:29px;color:#62463e}.dark .heading p{color:#f1c9bb}
+ .screen{position:absolute;inset:278px 96px 55px;display:flex;align-items:center;justify-content:center}
+ .frame{border:1px solid #d7c1b8;box-shadow:0 26px 60px #41201824;border-radius:22px;overflow:hidden;background:#f8f5f1}
+ .dark .frame{box-shadow:0 34px 90px #1105018c;border-color:#b38275}
+ .chrome{height:40px;display:flex;gap:9px;align-items:center;padding:0 16px;background:#fffcf8;border-bottom:1px solid #e5d5cc;color:#695049;font-size:15px;font-weight:600;letter-spacing:.7px}
+ .chrome i{height:9px;width:9px;border-radius:50%;background:#b56a55}.chrome i:nth-child(2){background:#cb9448}.chrome i:nth-child(3){background:#6c957c}
+ .chrome span{margin-left:8px}
+ .crop{overflow:hidden;position:relative;background:#f8f5f1}.crop img{position:absolute;display:block;max-width:none}
+ .footerline{position:absolute;bottom:36px;left:108px;right:108px;display:flex;align-items:center;gap:18px;font-size:16px;letter-spacing:1.5px;text-transform:uppercase;color:#755147}
+ .dark .footerline{color:#efb4a9}.footerline b{flex:1;height:1px;background:currentColor;opacity:.4}
+ .closing{position:absolute;inset:160px 90px;display:flex;justify-content:center;align-items:center;flex-direction:column;text-align:center;gap:20px}
+ .closing img{height:92px;width:92px}.closing h2{font-weight:650;font-size:114px;letter-spacing:-6px}.closing p{font-size:34px;color:#f1c9bb}
+ .url{margin-top:13px;padding:15px 25px;border:1px solid #f3b6a87a;border-radius:40px;background:#63362c;color:#fff1e7;font-size:25px}
+ .credit{position:absolute;bottom:42px;left:0;right:0;text-align:center;color:#ecc3b5;font-size:20px}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="walkthrough" data-width="1920" data-height="1080" data-duration="37.5">
+ <section id="home" class="clip scene dark" data-start="0" data-duration="4.5" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">SOCIALSYNC AI</span></div>
+  <div class="heading"><h1>From idea to published post.</h1><p>A walkthrough of the live workspace.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1190px"><div class="chrome"><i></i><i></i><i></i><span>SocialSync AI website</span></div><div class="crop" data-layout-allow-overflow style="height:604.92px"><img data-layout-allow-overflow src="assets/home.png" alt="SOCIALSYNC AI screen" style="width:1904.00px;height:1011.50px;left:-357.00px;top:-251.88px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>01 / 07</span></div>
+ </section>
+ <section id="overview" class="clip scene" data-start="4.5" data-duration="4" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">WORKSPACE</span></div>
+  <div class="heading"><h1>See your publishing activity.</h1><p>Sign in to see your queue, published posts, accounts, and AI generations.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1395px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:531.81px"><img data-layout-allow-overflow src="assets/dashboard.png" alt="WORKSPACE screen" style="width:1442.50px;height:574.68px;left:-9.27px;top:-0.00px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>02 / 07</span></div>
+ </section>
+ <section id="accounts" class="clip scene" data-start="8.5" data-duration="4.5" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">ACCOUNTS</span></div>
+  <div class="heading"><h1>Connect where you publish.</h1><p>Select Connect Account, authorize the platform, then sync your accounts.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1480px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:459.10px"><img data-layout-allow-overflow src="assets/accounts.png" alt="ACCOUNTS screen" style="width:1855.74px;height:881.96px;left:-332.24px;top:-96.65px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>03 / 07</span></div>
+ </section>
+ <section id="create" class="clip scene" data-start="13" data-duration="4.5" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">AI STUDIO</span></div>
+  <div class="heading"><h1>Turn an idea into a caption.</h1><p>Describe your post, pick a tone, and optionally generate an image.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1150px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:653.30px"><img data-layout-allow-overflow src="assets/ai-studio.png" alt="AI STUDIO screen" style="width:1879.15px;height:893.09px;left:-526.06px;top:-165.16px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>04 / 07</span></div>
+ </section>
+ <section id="compose" class="clip scene" data-start="17.5" data-duration="5" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">COMPOSE POST</span></div>
+  <div class="heading"><h1>Write, save, and schedule.</h1><p>Pick your platforms, add media, and set a publishing date and time.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1302px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:649.39px"><img data-layout-allow-overflow src="assets/compose.png" alt="COMPOSE POST screen" style="width:1645.99px;height:782.27px;left:-290.40px;top:-83.59px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>05 / 07</span></div>
+ </section>
+ <section id="calendar" class="clip scene" data-start="22.5" data-duration="4" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">SCHEDULER</span></div>
+  <div class="heading"><h1>Review the publishing calendar.</h1><p>Switch between the queue and weekly calendar to track your schedule.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1350px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:454px"><img data-layout-allow-overflow src="assets/weekly-calendar.png" alt="SCHEDULER weekly calendar" style="width:1890px;height:898.24px;left:-430.66px;top:-110.74px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>06 / 07</span></div>
+ </section>
+ <section id="insights" class="clip scene" data-start="26.5" data-duration="6" data-track-index="1">
+  <div class="topline"><img src="assets/logo.svg" alt="">SocialSync AI<span class="phase">POST INSIGHTS</span></div>
+  <div class="heading"><h1>Check each platform’s results.</h1><p>Choose a published post, then select Check for updates to refresh available metrics.</p></div>
+  <div class="screen"><div class="frame" data-layout-allow-overflow style="width:1200px"><div class="chrome"><i></i><i></i><i></i><span>Live workspace capture</span></div><div class="crop" data-layout-allow-overflow style="height:682.46px"><img data-layout-allow-overflow src="assets/insights-detail.png" alt="POST INSIGHTS screen" style="width:2175.36px;height:1033.65px;left:-911.37px;top:-275.83px"></div></div></div>
+  <div class="footerline"><span>Product walkthrough</span><b></b><span>07 / 07</span></div>
+ </section>
+ <section id="end" class="clip scene dark" data-start="32.5" data-duration="5" data-track-index="1">
+  <div class="closing"><img src="assets/logo.svg" alt=""><h2>SocialSync AI</h2><p>Try the live demo.</p><div class="url">ai-powered-social-media-manager.vercel.app</div></div>
+  <p class="credit">Music by ende.app · CC BY 4.0</p>
+ </section>
+ <audio id="music" class="clip" data-start="0" data-duration="37.5" data-track-index="4" data-volume="0.58" src="assets/music.mp3"></audio>
+</div>
+<script>
+ const tl = gsap.timeline({paused:true});
+ const starts = [['home',0],['overview',4.5],['accounts',8.5],['create',13],['compose',17.5],['calendar',22.5],['insights',26.5]];
+ for (const [name,time] of starts) {
+   const selector = '#' + name;
+   tl.from(selector+' .heading', {y:20,duration:.55,ease:'power2.out'},time);
+   tl.from(selector+' .frame', {y:31,scale:.985,duration:.66,ease:'power3.out'},time+.03);
+   tl.to(selector+' .frame', {scale:1.022,duration:2.5,ease:'sine.inOut'},time+1.3);
+ }
+ tl.from('#end .closing > *',{opacity:0,y:22,duration:.65,stagger:.10,ease:'power2.out'},32.6);
+ window.__timelines={walkthrough:tl};
+</script>
+</body>
+</html>
+

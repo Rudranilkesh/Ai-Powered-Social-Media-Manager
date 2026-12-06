@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SocialSync AI | Product film</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+  @font-face{font-family:Film;src:url('assets/outfit.woff2') format('woff2');font-weight:100 900}
+  *{box-sizing:border-box} html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#271614}
+  body{font-family:Film,'Segoe UI',sans-serif;color:#2c1c19}
+  #root{position:relative;width:1920px;height:1080px;overflow:hidden}
+  .clip.scene{position:absolute;inset:0;background:#f8f3ed;overflow:hidden}
+  .scene.dark{background:radial-gradient(ellipse at 92% 66%,#71382e 0%,#3f241f 45%,#281916 78%);color:#fff6ec}
+  .texture{position:absolute;inset:0;background:radial-gradient(circle at 82% 25%,#eecac187,transparent 49%);pointer-events:none}
+  .dark .texture{background:radial-gradient(ellipse at 82% 27%,#b86c4b32,transparent 59%)}
+  .brand{position:absolute;top:71px;left:94px;display:flex;align-items:center;gap:15px;font-size:28px;font-weight:700;letter-spacing:-.5px}
+  .brand img{width:46px;height:46px}.split{position:absolute;inset:182px 92px 129px;display:grid;grid-template-columns:605px 1fr;gap:67px;align-items:center}
+  .copy{align-self:center}.label{font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:3.6px;color:#883b34;margin:0 0 27px}.dark .label{color:#e6a99b}
+  h1,h2,p{margin:0}h1{font-weight:700;font-size:102px;line-height:.98;letter-spacing:-6.3px}h2{font-size:80px;line-height:.99;letter-spacing:-4.5px}
+  .sub{margin-top:27px;font-size:29px;line-height:1.36;color:#69524a;max-width:550px}.dark .sub{color:#f0cabe}.accent{color:#9c493d}.dark .accent{color:#f0a693}
+  .panel{border:1px solid #e2d3ca;border-radius:25px;background:#fffcf8;box-shadow:0 30px 90px #4c251822,0 3px 9px #4c25180c;overflow:hidden;color:#35211d}
+  .bar{height:67px;padding:0 26px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #e9ddd4;background:#fff;letter-spacing:.12px;font-size:21px;font-weight:700}
+  .bar img{height:28px;width:28px}.bar .right{margin-left:auto;font-size:15px;font-weight:700;color:#7f6056;letter-spacing:1px;text-transform:uppercase}
+  .body{padding:29px 34px 35px}.panel-title{font-size:32px;letter-spacing:-.7px;font-weight:700}.small{font-size:18px;color:#735b52}.demo{font-size:15px;margin-top:18px;letter-spacing:.6px;color:#805f53}
+  .hero-card{width:100%;max-width:970px;box-shadow:0 42px 100px #18090376}.hero-inner{display:grid;grid-template-columns:1.05fr 1fr;min-height:477px}
+  .hero-inner img{width:100%;height:477px;object-fit:cover;display:block}.hero-info{padding:37px 29px;background:#fffbf5;display:flex;flex-direction:column;justify-content:center}
+  .hero-info h3{font-size:47px;line-height:1.02;letter-spacing:-2px;margin:14px 0 20px}.hero-info .small{font-size:22px;line-height:1.3}
+  .pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.pill{border-radius:50px;padding:9px 15px;border:1px solid #e7d7ce;background:#f8ede6;font-size:17px;color:#743930;font-weight:700}.pill.ok{background:#e8f2e8;color:#356147;border-color:#d8e7d8}
+  .account{min-height:89px;display:flex;align-items:center;gap:16px;padding:14px 17px;border:1px solid #e5d8cf;border-radius:15px;margin-top:14px;background:#fff}.account strong{font-size:22px;display:block}.account .small{font-size:16px}.account .pill{margin-left:auto}
+  .icon{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:#ecf1f6;color:#1b5885;font-size:25px;font-weight:700}.icon.ig{background:#f8ecec;color:#a03e62}.icon.fb{background:#eef2f9;color:#416bb1}.icon.x{background:#efecea;color:#382d2b}
+  .studio-grid{display:grid;grid-template-columns:1.03fr .97fr;gap:18px;margin-top:18px}.image{width:100%;height:308px;object-fit:cover;border-radius:16px;display:block}
+  .field{border:1px solid #e9dacf;background:#f9f2ea;border-radius:14px;padding:15px 18px;margin-top:9px;font-size:22px;line-height:1.35}.field strong{color:#793830}.field-label{font-size:15px;letter-spacing:1.9px;font-weight:700;color:#895c50;text-transform:uppercase}
+  .result{margin-top:15px;border:1px solid #e8d9ce;background:#fff;border-radius:14px;padding:15px 18px;font-size:20px;line-height:1.37}.result .field-label{margin-bottom:5px}
+  .action{background:#7a2e2a;color:#fff8ef;padding:12px 21px;border-radius:10px;font-size:18px;font-weight:700;display:inline-block;white-space:nowrap}.save{font-size:17px;color:#477153;font-weight:700;white-space:nowrap}
+  .compose-grid{display:grid;grid-template-columns:1fr 285px;gap:19px;margin-top:17px}.compose-grid .image{height:195px}.mini{display:flex;gap:14px;align-items:center;margin-top:16px}.mini .right{margin-left:auto}.time{font-weight:700;font-size:25px;margin-top:14px;letter-spacing:-.5px}
+  .postline{display:flex;align-items:center;gap:17px;margin-top:15px;padding-bottom:15px;border-bottom:1px solid #efdfd4}.postline img{height:68px;width:68px;object-fit:cover;border-radius:12px}.postline strong{font-size:22px;display:block}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:14px}.stat{background:#f9f2ea;border:1px solid #ecded2;border-radius:14px;padding:12px 15px}.stat strong{display:block;font-size:38px;letter-spacing:-1.7px}.stat span{color:#73554c;font-size:16px}
+  .statusline{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:12px}.statusline b{font-size:20px}.statusline .pill{margin:0}
+  .lower{position:absolute;left:95px;right:95px;bottom:64px;display:flex;align-items:center;gap:12px;color:#7c554b;font-size:16px;letter-spacing:1.4px;text-transform:uppercase}.dark .lower{color:#dcaea1}.lower .line{height:1px;background:currentColor;opacity:.31;flex:1;margin-left:10px}.lower b{font-size:17px;letter-spacing:2px;margin-left:7px}
+  .closing{position:absolute;inset:218px 140px 130px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}.closing img{width:94px;height:94px}.closing h2{font-size:110px;margin:20px 0 12px}.closing .sub{max-width:100%;margin:8px 0 38px}.url{border:1px solid #f8bcac73;border-radius:50px;padding:17px 29px;font-size:21px;color:#ffe4d9;background:#583028}.credit{position:absolute;bottom:37px;left:0;right:0;text-align:center;font-size:14px;color:#ecc3b5}
+  .field,.result,.account strong,.statusline b,.postline strong{font-size:27px}.credit{font-size:20px}.url{font-size:25px}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="socialsync" data-width="1920" data-height="1080" data-duration="24">
+  <section id="open" class="clip scene dark" data-start="0" data-duration="3.5" data-track-index="1">
+    <div class="texture"></div><div class="brand"><img src="assets/logo.svg" alt="">SocialSync AI</div>
+    <div class="split">
+      <div class="copy"><p class="label">Social media workspace</p><h1>Put your next<br>post in <span class="accent">motion.</span></h1><p class="sub">Create, schedule, and check results in one workspace.</p></div>
+      <div class="panel hero-card"><div class="bar"><img src="assets/logo.svg" alt="">SocialSync AI<span class="right">Example campaign</span></div><div class="hero-inner"><img src="assets/runner.jpg" alt="White sneakers"><div class="hero-info"><p class="field-label">Launch post</p><h3>Meet the<br>Studio Runner.</h3><p class="small">A lightweight everyday sneaker, designed for wherever the day takes you.</p><div class="pills"><span class="pill">LinkedIn</span><span class="pill">Instagram</span></div></div></div></div>
+    </div><div class="lower">SocialSync AI<span class="line"></span><b>Product demo</b></div>
+  </section>
+
+  <section id="connect" class="clip scene" data-start="3.5" data-duration="4" data-track-index="1">
+    <div class="texture"></div><div class="brand"><img src="assets/logo.svg" alt="">SocialSync AI</div>
+    <div class="split"><div class="copy"><p class="label">Accounts</p><h2>Connect your<br>social accounts.</h2><p class="sub">Choose where your content should go.</p></div>
+    <div class="panel"><div class="bar"><img src="assets/logo.svg" alt="">Accounts<span class="right">Demo workspace</span></div><div class="body"><div class="panel-title">Connected accounts</div>
+      <div class="account reveal"><div class="icon">in</div><div><strong>LinkedIn</strong><span class="small">Studio Runner</span></div><span class="pill ok">Connected</span></div>
+      <div class="account reveal"><div class="icon ig">◎</div><div><strong>Instagram</strong><span class="small">Studio Runner</span></div><span class="pill ok">Connected</span></div>
+      <div class="pills reveal"><span class="pill">Also supports Facebook and X</span></div></div></div></div>
+    <div class="lower">Connect<span class="line"></span><b>SocialSync AI</b></div>
+  </section>
+
+  <section id="create" class="clip scene" data-start="7.5" data-duration="4.5" data-track-index="1">
+    <div class="texture"></div><div class="brand"><img src="assets/logo.svg" alt="">SocialSync AI</div>
+    <div class="split"><div class="copy"><p class="label">AI Studio</p><h2>Turn an idea<br>into a post.</h2><p class="sub">Generate a caption and an optional image.</p></div>
+      <div class="panel"><div class="bar"><img src="assets/logo.svg" alt="">AI Studio<span class="right">Demo workspace</span></div><div class="body"><div class="panel-title">What should we create today?</div><div class="studio-grid"><div><p class="field-label">Your idea</p><p class="field">Introduce our new everyday sneaker.</p><div class="result reveal" data-hold><p class="field-label">Generated caption</p>Meet the Studio Runner. Built for wherever the day takes you.</div><div class="pills"><span class="pill">Professional</span><span class="pill">AI image</span></div></div><img class="image reveal" src="assets/runner.jpg" alt="Illustrative generated product image"></div></div></div>
+    </div><div class="lower">Create<span class="line"></span><b>SocialSync AI</b></div>
+  </section>
+
+  <section id="schedule" class="clip scene" data-start="12" data-duration="4.5" data-track-index="1">
+    <div class="texture"></div><div class="brand"><img src="assets/logo.svg" alt="">SocialSync AI</div>
+    <div class="split"><div class="copy"><p class="label">Compose Post</p><h2>Set your<br>publish time.</h2><p class="sub">Save drafts, choose destinations, and schedule the post.</p></div>
+      <div class="panel"><div class="bar"><img src="assets/logo.svg" alt="">Compose Post<span class="right">Demo workspace</span></div><div class="body"><div class="panel-title">Write your post</div><div class="compose-grid"><div><div class="field">Meet the Studio Runner. Lightweight, versatile, and ready for wherever the day takes you.</div><div class="pills"><span class="pill">LinkedIn</span><span class="pill">Instagram</span></div><div class="time reveal">Thursday · 10:00 AM</div></div><img class="image" src="assets/runner.jpg" alt="Attached sneaker photo"></div><div class="mini reveal"><span class="save">✓ Draft saved</span><span class="action right">Schedule post →</span></div></div></div>
+    </div><div class="lower">Schedule<span class="line"></span><b>SocialSync AI</b></div>
+  </section>
+
+  <section id="results" class="clip scene" data-start="16.5" data-duration="4.5" data-track-index="1">
+    <div class="texture"></div><div class="brand"><img src="assets/logo.svg" alt="">SocialSync AI</div>
+    <div class="split"><div class="copy"><p class="label">Post Insights</p><h2>See what<br>happened.</h2><p class="sub">Check publishing results and available metrics by account.</p></div>
+      <div class="panel"><div class="bar"><img src="assets/logo.svg" alt="">Post Insights<span class="right">Illustrative data</span></div><div class="body"><div class="panel-title">Performance by account</div><div class="postline"><img src="assets/runner.jpg" alt=""><div><strong>Meet the Studio Runner.</strong><span class="small">Published post</span></div></div><div class="statusline"><b>LinkedIn</b><span class="pill ok">Metrics available</span></div><div class="stats"><div class="stat reveal"><strong>652</strong><span>Impressions</span></div><div class="stat reveal"><strong>34</strong><span>Likes</span></div><div class="stat reveal"><strong>5</strong><span>Comments</span></div></div><div class="statusline reveal"><b>Instagram</b><span class="pill">Insights sync pending</span></div></div></div>
+    </div><div class="lower">Measure<span class="line"></span><b>SocialSync AI</b></div>
+  </section>
+
+  <section id="end" class="clip scene dark" data-start="21" data-duration="3" data-track-index="1">
+    <div class="texture"></div><div class="closing"><img src="assets/logo.svg" alt=""><h2>SocialSync AI</h2><p class="sub">From idea to published post.</p><span class="url">ai-powered-social-media-manager.vercel.app</span></div><p class="credit">Music by ende.app · CC BY 4.0</p>
+  </section>
+
+  <audio id="music" class="clip" data-start="0" data-duration="24" data-track-index="4" data-volume="0.75" src="assets/music.mp3"></audio>
+  <audio id="sfx-connect" class="clip" data-start="4.02" data-duration="0.05" data-track-index="5" data-volume="0.27" src="assets/click.ogg"></audio>
+  <audio id="sfx-create" class="clip" data-start="8.02" data-duration="0.05" data-track-index="5" data-volume="0.27" src="assets/click.ogg"></audio>
+  <audio id="sfx-schedule" class="clip" data-start="13.02" data-duration="0.05" data-track-index="5" data-volume="0.27" src="assets/click.ogg"></audio>
+</div>
+
+<script>
+  window.__timelines = window.__timelines || {};
+  const timeline = gsap.timeline({ paused: true });
+  const starts = { open: 0, connect: 3.5, create: 7.5, schedule: 12, results: 16.5, end: 21 };
+  for (const [scene, start] of Object.entries(starts)) {
+    const id = '#' + scene;
+    if (scene === 'open') {
+      timeline.from(id + ' .panel', { x: 38, y: 22, duration: 0.65, ease: 'power3.out' }, 0);
+      timeline.from(id + ' .copy', { y: 12, duration: 0.58, ease: 'power3.out' }, 0);
+    } else if (scene === 'end') {
+      timeline.from(id + ' .closing > *', { opacity: 0, y: 23, duration: 0.57, stagger: 0.09, ease: 'power3.out' }, start + 0.05);
+    } else {
+      timeline.from(id + ' .copy', { opacity: 0, y: 22, duration: 0.42, ease: 'power3.out' }, start + 0.02);
+      timeline.from(id + ' .panel', { opacity: 0, x: 24, y: 18, duration: 0.52, ease: 'power3.out' }, start + 0.02);
+      timeline.from(id + ' .reveal', { opacity: 0, y: 12, duration: 0.34, stagger: 0.13, ease: 'power2.out' }, start + 0.52);
+    }
+  }
+  window.__timelines.socialsync = timeline;
+</script>
+</body>
+</html>

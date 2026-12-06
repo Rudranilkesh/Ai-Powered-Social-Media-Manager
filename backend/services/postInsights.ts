@@ -1,4 +1,5 @@
 import { getRequiredEnv } from "../config/env.js";
+import { readMetaPostInsights, usesMetaInsights } from "./metaPostInsights.js";
 
 export const insightMetrics = ["views", "likes", "impressions", "reach", "comments", "shares", "reposts"] as const;
 type Metric = typeof insightMetrics[number];
@@ -67,7 +68,7 @@ async function requestAnalytics(postId: string, platform: string, accountId?: st
     const url = new URL("https://zernio.com/api/v1/analytics");
     url.search = new URLSearchParams({ postId, platform, ...(accountId ? { accountId } : {}) }).toString();
     try {
-        const response = await fetchAnalytics(url);
+        const response = await fetchZernio(url);
         if (!response.ok) {
             await response.body?.cancel();
             const states: Record<number, InsightStatus> = {
@@ -84,11 +85,35 @@ async function requestAnalytics(postId: string, platform: string, accountId?: st
     }
 }
 
-function fetchAnalytics(url: URL) {
+function fetchZernio(url: URL) {
     return fetch(url, {
         headers: { Authorization: `Bearer ${getRequiredEnv("ZERNIO_API_KEY")}` },
         signal: AbortSignal.timeout(8000), redirect: "error",
     });
+}
+
+async function readMetaDestinations(targets: InsightTarget[], postId: string, video: boolean) {
+    let entries: Record<string, unknown>[];
+    try {
+        const url = new URL(`https://zernio.com/api/v1/posts/${encodeURIComponent(postId)}`);
+        const response = await fetchZernio(url);
+        if (!response.ok) {
+            await response.body?.cancel();
+            const status = response.status === 429 ? "rate_limited" : response.status === 404 ? "unavailable" : "error";
+            return targets.map(target => ({ ...normalizeRow(target, {}, false, video), status } satisfies InsightRow));
+        }
+        const post = record(record(await response.json()).post);
+        entries = post._id === postId && Array.isArray(post.platforms) ? post.platforms.map(record) : [];
+    } catch {
+        return targets.map(target => ({ ...normalizeRow(target, {}, false, video), status: "error" } satisfies InsightRow));
+    }
+
+    return Promise.all(targets.map(target => {
+        const entry = entries.find(item => item.platform === target.platform && item.status === "published" &&
+            (typeof item.accountId === "string" ? item.accountId : record(item.accountId)._id) === target.accountId);
+        const row = normalizeRow(target, entry ?? {}, false, video);
+        return entry ? readMetaPostInsights(row, entry.platformPostId) : row;
+    }));
 }
 
 async function readMatchedInsights(target: InsightTarget, entry: Record<string, unknown>, pending: boolean, video: boolean) {
@@ -101,7 +126,7 @@ async function readMatchedInsights(target: InsightTarget, entry: Record<string, 
     const url = new URL(`https://zernio.com/api/v1/accounts/${encodeURIComponent(target.accountId)}/linkedin-post-analytics`);
     url.searchParams.set("urn", urn);
     try {
-        const response = await fetchAnalytics(url);
+        const response = await fetchZernio(url);
         if (response.status === 402 || response.status === 429) {
             await response.body?.cancel();
             return { ...row, status: response.status === 429 ? "rate_limited" : "access_required" } satisfies InsightRow;
@@ -129,6 +154,11 @@ export async function readDestinationInsights(target: InsightTarget, video: bool
     if (!target.providerPostId) return base;
     if (!target.accountId) return { ...base, status: "disconnected" };
 
+    if (usesMetaInsights(target.platform)) {
+        const [row] = await readMetaDestinations([target], target.providerPostId, video);
+        return row ?? base;
+    }
+
     const result = await requestAnalytics(target.providerPostId, target.platform, target.accountId);
     if (!result.entries) return { ...base, status: result.status };
     const entry = result.entries.find(item => item.accountId === target.accountId && item.platform === target.platform);
@@ -140,6 +170,8 @@ export async function readLegacyInsights(platform: string, targets: InsightTarge
     const postId = targets[0]?.providerPostId;
     if (!postId) return [base];
     if (!targets.some(target => target.accountId)) return [{ ...base, status: "disconnected" }];
+
+    if (usesMetaInsights(platform)) return readMetaDestinations(targets.filter(target => target.accountId), postId, video);
 
     const result = await requestAnalytics(postId, platform);
     if (!result.entries) return [{ ...base, status: result.status }];
