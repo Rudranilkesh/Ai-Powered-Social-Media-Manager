@@ -9,6 +9,7 @@ import { User } from "../models/User.ts";
 
 test("server imports resolve and all API routers are mounted", async (t) => {
     const overrides = {
+        CLERK_DEMO_MODE: "false",
         JWT_SECRET: "server-wiring-test-secret-that-is-at-least-32-bytes",
         ZERNIO_API_KEY: "server-wiring-fake-provider-key",
         MONGODB_URI: "mongodb://127.0.0.1:1/server-wiring-test",
@@ -42,6 +43,9 @@ test("server imports resolve and all API routers are mounted", async (t) => {
         const health = await fetch(base + "/");
         assert.equal(health.status, 200);
         assert.equal(await health.text(), "Server is Live!");
+        const monitor = await fetch(base + "/health");
+        assert.equal(monitor.status, 200);
+        assert.deepEqual(await monitor.json(), { status: "ok" });
         for (const path of ["/api/auth/register", "/api/auth/login"]) {
             const result = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
             assert.equal(result.status, 410, path);
