@@ -4,6 +4,7 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
+    "dev": "tsx watch server.ts",
     "start": "tsx server.ts",
     "start:prod": "node dist/server.js",
     "server": "tsx watch server.ts",
@@ -39,5 +40,10 @@
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.2": true,
+    "protobufjs@7.6.6": true
   }
 }
