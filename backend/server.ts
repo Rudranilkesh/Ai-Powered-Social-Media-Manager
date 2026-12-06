@@ -12,6 +12,7 @@ import { errorHandler } from "./middlewares/error.middlewares.js";
 import { initScheduler } from "./services/schedulerService.js";
 import { User } from "./models/User.js";
 import dashboardRouter from "./routes/dashboardRoutes.js";
+import metaRouter from "./routes/meta.routes.js";
 
 const app = express();
 const { frontendOrigin } = getClerkConfig();
@@ -43,7 +44,14 @@ app.use(cors({
     allowedHeaders: ["Authorization", "Content-Type"],
     credentials: false,
 }));
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json({
+    limit: "100kb",
+    verify: (req, _res, buf) => {
+        if (req.url?.startsWith("/api/meta/webhook")) {
+            (req as Request & { rawBody?: Buffer }).rawBody = buf;
+        }
+    },
+}));
 
 app.get('/', (_req: Request, res: Response) => {
     res.type("text").send("Server is Live!");
@@ -59,6 +67,7 @@ app.use("/api/accounts", accountRouter);
 app.use("/api/posts", postRouter);
 app.use("/api/activity", activityRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/meta", metaRouter);
 
 //Initialize Scheduler
 initScheduler()
