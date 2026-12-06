@@ -1,0 +1,769 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 9,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "duplicate_media_discovery_risk",
+        "severity": "warning",
+        "message": "Detected 11 matching img entries with the same source/start/duration.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Avoid duplicated media nodes that can be discovered twice during compilation."
+      },
+      {
+        "code": "duplicate_media_discovery_risk",
+        "severity": "warning",
+        "message": "Detected 4 matching img entries with the same source/start/duration.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Avoid duplicated media nodes that can be discovered twice during compilation."
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "This HTML file has 6 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"open\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#open",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"open\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"connect\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#connect",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"connect\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"create\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#create",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"create\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"schedule\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#schedule",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"schedule\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"results\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#results",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"results\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"end\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#end",
+        "dataAttributes": {},
+        "sourceFile": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"end\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "duration": 24,
+    "samples": [
+      1.333,
+      4,
+      6.667,
+      9.333,
+      12,
+      14.667,
+      17.333,
+      20,
+      22.667
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 0,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.333,
+      6.667,
+      12,
+      17.333,
+      22.667
+    ],
+    "checked": 54,
+    "passed": 54
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 60 text elements stay under it for 0.5 s or more, the smallest \"Example campaign\" at 15 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Example campaign",
+        "selector": "div.panel.hero-card > div:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1575.72,
+          "y": 340,
+          "width": 169.28,
+          "height": 19
+        },
+        "time": 0,
+        "times": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3.5,
+          3.5,
+          3.625,
+          3.75,
+          3.75,
+          4.125,
+          4.125,
+          4.125,
+          4.125,
+          4.25,
+          4.25,
+          4.25,
+          4.375,
+          7.5,
+          7.5,
+          7.625,
+          7.75,
+          7.75,
+          7.75,
+          7.75,
+          7.75,
+          7.75,
+          8.125,
+          8.125,
+          12,
+          12,
+          12.125,
+          12.25,
+          12.25,
+          12.25,
+          12.25,
+          12.25,
+          12.625,
+          12.75,
+          12.75,
+          16.5,
+          16.5,
+          16.625,
+          16.75,
+          16.75,
+          16.75,
+          16.75,
+          16.75,
+          16.75,
+          17.125,
+          17.25,
+          17.375,
+          17.5,
+          17.5,
+          21,
+          21.5
+        ],
+        "fontPx": 15,
+        "floorPx": 28,
+        "seconds": 3.5,
+        "elements": [
+          {
+            "selector": "div.panel.hero-card > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Example campaign",
+            "fontPx": 15,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "div.hero-info > p:nth-of-type(1)",
+            "text": "Launch post",
+            "fontPx": 15,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Demo workspace",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 3.75
+          },
+          {
+            "selector": "#create > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Demo workspace",
+            "fontPx": 15,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.studio-grid > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Your idea",
+            "fontPx": 15,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.result.reveal > p:nth-of-type(1)",
+            "text": "Generated caption",
+            "fontPx": 15,
+            "time": 8.125,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#schedule > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Demo workspace",
+            "fontPx": 15,
+            "time": 12.25,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#results > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Illustrative data",
+            "fontPx": 15,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#open > div:nth-of-type(4)",
+            "text": "SocialSync AI",
+            "fontPx": 16,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(4)",
+            "text": "Connect",
+            "fontPx": 16,
+            "time": 3.5,
+            "seconds": 4
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Studio Runner",
+            "fontPx": 16,
+            "time": 4.125,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Studio Runner",
+            "fontPx": 16,
+            "time": 4.25,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#create > div:nth-of-type(4)",
+            "text": "Create",
+            "fontPx": 16,
+            "time": 7.5,
+            "seconds": 4.5
+          },
+          {
+            "selector": "#schedule > div:nth-of-type(4)",
+            "text": "Schedule",
+            "fontPx": 16,
+            "time": 12,
+            "seconds": 4.5
+          },
+          {
+            "selector": "#results > div:nth-of-type(4)",
+            "text": "Measure",
+            "fontPx": 16,
+            "time": 16.5,
+            "seconds": 4.5
+          },
+          {
+            "selector": "div.stats > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Impressions",
+            "fontPx": 16,
+            "time": 17.125,
+            "seconds": 3.875
+          },
+          {
+            "selector": "div.stats > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Likes",
+            "fontPx": 16,
+            "time": 17.25,
+            "seconds": 3.75
+          },
+          {
+            "selector": "div.stats > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "Comments",
+            "fontPx": 16,
+            "time": 17.375,
+            "seconds": 3.625
+          },
+          {
+            "selector": "div.hero-info > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "LinkedIn",
+            "fontPx": 17,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "div.hero-info > div:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "Instagram",
+            "fontPx": 17,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#open > div:nth-of-type(4) > b:nth-of-type(1)",
+            "text": "Product demo",
+            "fontPx": 17,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(4) > b:nth-of-type(1)",
+            "text": "SocialSync AI",
+            "fontPx": 17,
+            "time": 3.5,
+            "seconds": 4
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Connected",
+            "fontPx": 17,
+            "time": 4.125,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "Connected",
+            "fontPx": 17,
+            "time": 4.25,
+            "seconds": 3.25
+          },
+          {
+            "selector": "div.pills.reveal > span:nth-of-type(1)",
+            "text": "Also supports Facebook and X",
+            "fontPx": 17,
+            "time": 4.375,
+            "seconds": 3.125
+          },
+          {
+            "selector": "#create > div:nth-of-type(4) > b:nth-of-type(1)",
+            "text": "SocialSync AI",
+            "fontPx": 17,
+            "time": 7.5,
+            "seconds": 4.5
+          },
+          {
+            "selector": "div.studio-grid > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Professional",
+            "fontPx": 17,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.studio-grid > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(2)",
+            "text": "AI image",
+            "fontPx": 17,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#schedule > div:nth-of-type(4) > b:nth-of-type(1)",
+            "text": "SocialSync AI",
+            "fontPx": 17,
+            "time": 12,
+            "seconds": 4.5
+          },
+          {
+            "selector": "div.compose-grid > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "LinkedIn",
+            "fontPx": 17,
+            "time": 12.25,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.compose-grid > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(2)",
+            "text": "Instagram",
+            "fontPx": 17,
+            "time": 12.25,
+            "seconds": 4.25
+          },
+          {
+            "selector": "span.save",
+            "text": "✓ Draft saved",
+            "fontPx": 17,
+            "time": 12.75,
+            "seconds": 3.75
+          },
+          {
+            "selector": "#results > div:nth-of-type(4) > b:nth-of-type(1)",
+            "text": "SocialSync AI",
+            "fontPx": 17,
+            "time": 16.5,
+            "seconds": 4.5
+          },
+          {
+            "selector": "#results > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "Metrics available",
+            "fontPx": 17,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.statusline.reveal > span:nth-of-type(1)",
+            "text": "Insights sync pending",
+            "fontPx": 17,
+            "time": 17.5,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#open > div:nth-of-type(3) > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Social media workspace",
+            "fontPx": 18,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Accounts",
+            "fontPx": 18,
+            "time": 3.625,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#create > div:nth-of-type(3) > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "AI Studio",
+            "fontPx": 18,
+            "time": 7.625,
+            "seconds": 4.375
+          },
+          {
+            "selector": "#schedule > div:nth-of-type(3) > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Compose Post",
+            "fontPx": 18,
+            "time": 12.125,
+            "seconds": 4.375
+          },
+          {
+            "selector": "span.action.right",
+            "text": "Schedule post →",
+            "fontPx": 18,
+            "time": 12.75,
+            "seconds": 3.75
+          },
+          {
+            "selector": "#results > div:nth-of-type(3) > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Post Insights",
+            "fontPx": 18,
+            "time": 16.625,
+            "seconds": 4.375
+          },
+          {
+            "selector": "div.postline > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Published post",
+            "fontPx": 18,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "p.credit",
+            "text": "Music by ende.app · CC BY 4.0",
+            "fontPx": 20,
+            "time": 21,
+            "seconds": 3
+          },
+          {
+            "selector": "div.panel.hero-card > div:nth-of-type(1)",
+            "text": "SocialSync AI",
+            "fontPx": 21,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Accounts",
+            "fontPx": 21,
+            "time": 3.75,
+            "seconds": 3.75
+          },
+          {
+            "selector": "#create > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "AI Studio",
+            "fontPx": 21,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#schedule > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Compose Post",
+            "fontPx": 21,
+            "time": 12.25,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#results > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Post Insights",
+            "fontPx": 21,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "p.small",
+            "text": "A lightweight everyday sneaker, designed for wherever the day takes you.",
+            "fontPx": 22,
+            "time": 0,
+            "seconds": 3.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "in",
+            "fontPx": 25,
+            "time": 4.125,
+            "seconds": 3.375
+          },
+          {
+            "selector": "div.time.reveal",
+            "text": "Thursday · 10:00 AM",
+            "fontPx": 25,
+            "time": 12.625,
+            "seconds": 3.875
+          },
+          {
+            "selector": "span.url",
+            "text": "ai-powered-social-media-manager.vercel.app",
+            "fontPx": 25,
+            "time": 21.5,
+            "seconds": 2.5
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > strong:nth-of-type(1)",
+            "text": "LinkedIn",
+            "fontPx": 27,
+            "time": 4.125,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#connect > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(2) > strong:nth-of-type(1)",
+            "text": "Instagram",
+            "fontPx": 27,
+            "time": 4.25,
+            "seconds": 3.25
+          },
+          {
+            "selector": "p.field",
+            "text": "Introduce our new everyday sneaker.",
+            "fontPx": 27,
+            "time": 7.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.result.reveal",
+            "text": "Meet the Studio Runner. Built for wherever the day takes you.",
+            "fontPx": 27,
+            "time": 8.125,
+            "seconds": 3.875
+          },
+          {
+            "selector": "div.field",
+            "text": "Meet the Studio Runner. Lightweight, versatile, and ready for wherever the day takes you.",
+            "fontPx": 27,
+            "time": 12.25,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.postline > div:nth-of-type(1) > strong:nth-of-type(1)",
+            "text": "Meet the Studio Runner.",
+            "fontPx": 27,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#results > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > b:nth-of-type(1)",
+            "text": "LinkedIn",
+            "fontPx": 27,
+            "time": 16.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "div.statusline.reveal > b:nth-of-type(1)",
+            "text": "Instagram",
+            "fontPx": 27,
+            "time": 17.5,
+            "seconds": 3.5
+          }
+        ]
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 3.38 s (13.00–16.38 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 13,
+        "seconds": 3.375,
+        "floorSeconds": 3,
+        "until": 16.375
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 192
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

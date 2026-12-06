@@ -66,7 +66,7 @@ export async function getPostInsights(req: AuthRequest, res: Response): Promise<
             }
         }
 
-        const source = JSON.stringify(targets);
+        const source = "meta-post-insights-v1:" + JSON.stringify(targets);
         const cached = await PostInsights.findOne({ ...owner, source, expiresAt: { $gt: new Date() } }).lean();
         if (cached && (req.query?.refresh !== "true" || cached.rows.some(row => row.status === "rate_limited"))) {
             send(cached.rows, cached.checkedAt);
@@ -84,9 +84,9 @@ export async function getPostInsights(req: AuthRequest, res: Response): Promise<
                 const previousById = new Map(cached?.rows.map(row => [row.id, row]));
                 const rows = latest.map(row => {
                     const previous = previousById.get(row.id);
-                    if (!row.metrics && previous?.metrics &&
+                    if (previous?.metrics &&
                         (row.status === "pending" || row.status === "rate_limited" || row.status === "error")) {
-                        return { ...row, metrics: previous.metrics, updatedAt: previous.updatedAt ?? undefined };
+                        return { ...row, metrics: { ...previous.metrics, ...row.metrics }, updatedAt: previous.updatedAt ?? undefined };
                     }
                     return row;
                 });

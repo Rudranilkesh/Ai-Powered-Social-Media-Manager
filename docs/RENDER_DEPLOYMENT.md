@@ -65,4 +65,14 @@ Add a **Rewrite** from `/*` to `/index.html` under **Redirects/Rewrites**. This 
 1. Open the API root, then open `/login` and `/accounts` directly on your frontend hostname. Sign in with an authorized production Clerk account and confirm the dashboard loads.
 2. Open **Accounts**, connect an authorized social account, and confirm the provider redirects back to the hosted `/accounts` page. Confirm the connection appears after sync.
 3. Save a draft, reload the page, and confirm it is still there. If enabling AI or media, generate a caption and upload a small test image to verify those provider credentials.
-4. When ready to publish using a test social account, schedule a test post and verify each destination's publishing status in Scheduler. Verify Post Insights for a published destination. Its metrics come from Zernio and depend on what the provider returns for that post.
+4. When ready to publish using a test social account, schedule a test post and verify each destination's publishing status in Scheduler. Verify Post Insights for a published destination using the steps below.
+
+### Meta Post Insights
+
+Publishing still runs through Zernio. LinkedIn and X insights use Zernio analytics. For Instagram and Facebook, SocialSync AI reads the matching published destination from Zernio and fetches metrics for that post directly from Meta. The existing authenticated `GET /api/posts/:id/insights` route refreshes metrics when the user opens Post Insights or selects **Check for updates**.
+
+1. In the backend environment, set `META_INSTAGRAM_ACCESS_TOKEN` for the Instagram professional account connected through Zernio. For **Instagram Login**, the token needs `instagram_business_basic` and `instagram_business_manage_insights`. For **Facebook Login**, set `META_INSTAGRAM_LOGIN=facebook` and `META_INSTAGRAM_USER_ID` to the linked Instagram professional account ID. Use a Facebook Login token authorized for that account with `instagram_basic`, `instagram_manage_insights` and `pages_read_engagement`. [Meta Insights documentation](https://developers.facebook.com/docs/insights/guides)
+2. Set `META_FACEBOOK_PAGE_ACCESS_TOKEN` to the Page token for the Facebook Page connected through Zernio. The authorizing user needs the Page's analytics access and the token needs `read_insights` and `pages_read_engagement`. [Facebook Page Insights documentation](https://developers.facebook.com/docs/graph-api/reference/insights/)
+3. Deploy the backend and the frontend. Open a post published to the authorized account and choose **Check for updates**. Confirm that the numbers correspond to that specific post in Meta Business Suite. LinkedIn continues to use the existing Zernio plan and connection.
+
+Each configured token covers its authorized Instagram account or Facebook Page. Other accounts need their own Meta authorization. Instagram lookups check up to three pages of 50 media items from the authorized account. Meta's reported values, including zeroes, are shown as returned and missing metrics stay unavailable. This refresh flow uses Graph API reads and requires no webhook callback or verification token.

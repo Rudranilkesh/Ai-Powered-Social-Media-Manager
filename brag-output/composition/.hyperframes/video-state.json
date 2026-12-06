@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "historyId": "8ae16481-f48d-423d-9edb-c6cf5ec2e726",
+  "currentRevision": "f3235368-a357-4416-86a3-7c39e6c2ad72",
+  "pendingChanges": false,
+  "files": {
+    "assets/Outfit-LICENSE.txt": {
+      "hash": "0e5fcef5d93bfcae273c11c00f0bb453d3b5491860e1ac8b658767b7577c938f",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\0e\\0e5fcef5d93bfcae273c11c00f0bb453d3b5491860e1ac8b658767b7577c938f"
+    },
+    "assets/click.ogg": {
+      "hash": "c394b46bc6737f7f7edfbfa3031ce621b7a43d498d456d6198364eee9cd3e306",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\c3\\c394b46bc6737f7f7edfbfa3031ce621b7a43d498d456d6198364eee9cd3e306"
+    },
+    "assets/gsap.min.js": {
+      "hash": "3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\3d\\3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b"
+    },
+    "assets/logo.svg": {
+      "hash": "f16b00a20d2440a3f627e1bfcd99a04df2a80fc2f397f7741f865844c67792bb",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\f1\\f16b00a20d2440a3f627e1bfcd99a04df2a80fc2f397f7741f865844c67792bb"
+    },
+    "assets/music.mp3": {
+      "hash": "eaaca610096cddbb596a90a3ff04a1d568f279e81430e7b8588e9ce7e10b733b",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\ea\\eaaca610096cddbb596a90a3ff04a1d568f279e81430e7b8588e9ce7e10b733b"
+    },
+    "assets/outfit.woff2": {
+      "hash": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\6c\\6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887"
+    },
+    "assets/runner.jpg": {
+      "hash": "781952fa92406259e3f9eff66b0c5bfc3e7cde6482438554910de4360188cb28",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\78\\781952fa92406259e3f9eff66b0c5bfc3e7cde6482438554910de4360188cb28"
+    },
+    "index.html": {
+      "hash": "dc7aac53082e7a0b7c13166dae0c3ea0a1e6675b99e544aa9ae38b782c7971f3",
+      "content": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\dc\\dc7aac53082e7a0b7c13166dae0c3ea0a1e6675b99e544aa9ae38b782c7971f3"
+    }
+  },
+  "revisions": {
+    "f3235368-a357-4416-86a3-7c39e6c2ad72": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796539772539,
+      "endedAt": 1796539772541,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\58\\58951e5bf1903a16936bd5bb2f4a26666591b41f33c35f611898520e7df52273",
+          "after": "C:\\Users\\RUDRANIL\\.cache\\hyperframes\\history\\8ae16481-f48d-423d-9edb-c6cf5ec2e726\\blobs\\dc\\dc7aac53082e7a0b7c13166dae0c3ea0a1e6675b99e544aa9ae38b782c7971f3"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "f3235368-a357-4416-86a3-7c39e6c2ad72",
+      "id": "5206c472-a456-450e-ade3-fd2378b59ec1"
+    },
+    "revisions": {
+      "f3235368-a357-4416-86a3-7c39e6c2ad72": [
+        {
+          "id": "5206c472-a456-450e-ade3-fd2378b59ec1",
+          "scope": "project",
+          "report": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\5206c472-a456-450e-ade3-fd2378b59ec1.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796539785100,
+          "contentHash": "160431ac9eba3daa32a15e88e749cfe299584c14cf6b2b4741a67829daee5537",
+          "revision": "f3235368-a357-4416-86a3-7c39e6c2ad72",
+          "inputFingerprint": "9f1693dba388a40770f31f344c06bcba9ae1bae7b1ebad205c19f414869144ad",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "81f34284-4062-4a53-b3df-c3b54e0743cd",
+        "scope": "project",
+        "report": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\81f34284-4062-4a53-b3df-c3b54e0743cd.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796539725242,
+        "contentHash": "96220b4d00afd37568d5c33ccfe6069a84e3e0a87117c328a73752d9e9e33a80",
+        "revision": null,
+        "inputFingerprint": "695b8570186cc3002ff526f1601b7b91b06889a6979b1680734eac6be40515b8",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "b6430c4c-2d36-46c8-af05-aff1ebdfd82e",
+      "completedAt": 1796539885943,
+      "output": "E:\\final-year-project\\Ai-Powered-Social-Media-Manager\\brag-output\\brag.mp4",
+      "status": "completed",
+      "revision": "f3235368-a357-4416-86a3-7c39e6c2ad72"
+    },
+    "retainedRevisions": [
+      "f3235368-a357-4416-86a3-7c39e6c2ad72"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

@@ -1,0 +1,7 @@
+SocialSync AI brings content creation, scheduling, and post insights into one workspace. Connect your social accounts, create a caption in AI Studio or write your own, then schedule your post and check each account’s results.
+
+Try the demo at https://ai-powered-social-media-manager.vercel.app
+
+Music by ende.app, “Happy Beats / Business Moves, Vol. 1” (CC BY 4.0, trimmed and faded).
+Music source: https://github.com/latent-spaces/brag/tree/main/skills/brag/assets/music
+License: https://creativecommons.org/licenses/by/4.0/

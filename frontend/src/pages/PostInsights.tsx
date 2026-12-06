@@ -22,8 +22,8 @@ const insightStates: Record<InsightRow["status"], { label: string; message?: str
     unavailable: { label: "Metrics unavailable", message: "The platform hasn’t supplied metrics for this publication." },
     disconnected: { label: "Reconnect account", message: "Reconnect the publishing account to restore analytics access." },
     access_required: { label: "Access required", message: "Check that your Zernio plan and account permissions include analytics." },
-    rate_limited: { label: "Rate limited", message: "Zernio is limiting analytics requests. Try again later." },
-    error: { label: "Analytics error", message: "Zernio couldn’t load this post’s insights. Try again later." },
+    rate_limited: { label: "Rate limited", message: "The analytics provider is limiting requests. Try again later." },
+    error: { label: "Analytics error", message: "The analytics provider couldn’t load this post’s insights. Try again later." },
     publish_failed: { label: "Publishing failed", message: "This account has no counts because the post didn’t publish." },
     not_published: { label: "Not published", message: "Metrics are available after this destination publishes and syncs. Check Scheduler for the publishing status." },
 };
@@ -34,8 +34,12 @@ function destinationPlatforms(post: Post) {
 
 function PublicationInsights({ row }: { row: InsightRow }) {
     const platform = PLATFORMS.find(item => item.id === row.platform);
-    const state = insightStates[row.status];
-    const metrics = platformMetrics[canonicalPlatform(row.platform)] ?? [];
+    const platformId = canonicalPlatform(row.platform);
+    const meta = platformId === "instagram" || platformId === "facebook";
+    const state = meta && row.status === "access_required"
+        ? { label: "Meta access required", message: `Check the Meta analytics authorization for this ${platformLabel(row.platform)} account.` }
+        : insightStates[row.status];
+    const metrics = platformMetrics[platformId] ?? [];
     const wideColumns = metrics.length === 6 ? "@3xl:grid-cols-6" : metrics.length === 5 ? "@3xl:grid-cols-5" : "@3xl:grid-cols-4";
     const StatusIcon = row.status === "synced" ? CircleCheckIcon : row.status === "pending" ? ClockIcon : CircleAlertIcon;
     const statusClass = row.status === "synced" ? "bg-positive/10 text-positive"
@@ -76,7 +80,7 @@ function PublicationInsights({ row }: { row: InsightRow }) {
                 {row.status === "disconnected" && <Link to="/accounts" className="font-medium text-brand underline">Go to Accounts</Link>}
                 {row.status === "publish_failed" && <Link to="/scheduler" className="font-medium text-brand underline">Check publishing in Scheduler</Link>}
             </p>}
-            {row.metrics && row.status !== "synced" && <p className="text-xs text-ink-muted">Showing the last available counts.</p>}
+            {row.metrics && row.status !== "synced" && <p className="text-xs text-ink-muted">Showing the available counts.</p>}
             {row.updatedAt && <p className="flex items-center gap-2 text-xs text-ink-muted">
                 <ClockIcon aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>Platform updated <time dateTime={row.updatedAt}>{dateLabel(row.updatedAt)}</time></span>
