@@ -1,0 +1,7 @@
+From one idea to a scheduled post and account-level results. Meet SocialSync AI, a workspace for connecting accounts, creating posts, and checking how they perform.
+
+Try the demo: https://ai-powered-social-media-manager.vercel.app/
+
+The video uses illustrative workspace data.
+Music: “Happy Beats / Business Moves, Vol. 1” by ende.app (https://ende.app/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpt trimmed and faded.
+UI sound: Kenney, Interface Sounds (https://kenney.nl/assets/interface-sounds), CC0.
