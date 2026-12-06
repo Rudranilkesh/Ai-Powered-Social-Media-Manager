@@ -49,6 +49,10 @@ app.get('/', (_req: Request, res: Response) => {
     res.type("text").send("Server is Live!");
 });
 
+app.get("/health", (_req: Request, res: Response) => {
+    res.status(200).json({ status: "ok" });
+});
+
 app.use("/api/auth", authRouter);
 app.use("/api/oauth", socialAuthRouter);
 app.use("/api/accounts", accountRouter);
